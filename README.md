@@ -13,6 +13,31 @@ Claude が HTML ページ(claude.ai の Artifact、単体の .html)を作ると�
 | 文言 | 見出しを中身の名詞にし、比喩・流行語・定型の締めを使わない |
 | 検査 | 4つのテーマ状態と携帯幅で描画し、コントラスト比・文字の大きさ・中立色の彩度・切り替え・先頭へボタン・見出しの形を調べる |
 
+## 見た目
+
+雛形 `assets/starter.html` をそのまま表示したものです。ライト/ダークは右上の切り替えか、OS の設定で変わります。
+
+| ライト | ダーク |
+|---|---|
+| ![ライト表示](docs/images/starter-light.png) | ![ダーク表示](docs/images/starter-dark.png) |
+
+| 下までスクロールしたとき(右下に「ページの先頭へ」) | 携帯幅(ダーク) |
+|---|---|
+| ![スクロール後のダーク表示](docs/images/starter-dark-scrolled.png) | <img src="docs/images/starter-mobile-dark.png" alt="携帯幅のダーク表示" width="260"> |
+
+検査スクリプトの出力例:
+
+```text
+[0] OSライト・指定なし: 文字67件 最小コントラスト4.75 → OK
+    見出し 9件を確認。本文を page-text.txt に書き出した
+[1] OSダーク・指定なし: 文字67件 最小コントラスト5.27 → OK
+[2] OSライト・data-theme=dark: 文字67件 最小コントラスト5.27 → OK
+[3] OSダーク・data-theme=light: 文字67件 最小コントラスト4.75 → OK
+[4] 携帯幅・ダーク: 文字63件 最小コントラスト5.27 → OK
+
+すべて OK。theme-1.png(ダーク)は目でも見る
+```
+
 ## 中身
 
 ```text
@@ -26,6 +51,7 @@ claude-artifact-theme/
 │       ├── references/writing.md        文言の決まりと点検表
 │       ├── assets/starter.html          雛形(トークン・切り替え・アイコン・先頭へボタン入り)
 │       └── scripts/check-theme.js       描画して調べる検査スクリプト
+├── docs/images/                         README のスクリーンショット
 ├── tools/build-zip.sh                   claude.ai 用の zip を dist/ に作る
 ├── tools/install-local.sh               ~/.claude/skills/ にリンクを張る
 └── dist/artifact-theme.zip              claude.ai にアップロードする zip
