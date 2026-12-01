@@ -21,9 +21,13 @@ Claude が HTML ページ(claude.ai の Artifact、単体の .html)を作ると�
 |---|---|
 | ![ライト表示](docs/images/starter-light.png) | ![ダーク表示](docs/images/starter-dark.png) |
 
-| 下までスクロールしたとき(右下に「ページの先頭へ」) | 携帯幅(ダーク) |
-|---|---|
-| ![スクロール後のダーク表示](docs/images/starter-dark-scrolled.png) | <img src="docs/images/starter-mobile-dark.png" alt="携帯幅のダーク表示" width="260"> |
+下までスクロールしたとき。右下に「ページの先頭へ」が出ます。
+
+![スクロール後のダーク表示](docs/images/starter-dark-scrolled.png)
+
+携帯幅(ダーク)。目次は横に並び、テーマの切り替えはアイコンだけになります。
+
+<img src="docs/images/starter-mobile-dark.png" alt="携帯幅のダーク表示" width="320">
 
 検査スクリプトの出力例:
 
