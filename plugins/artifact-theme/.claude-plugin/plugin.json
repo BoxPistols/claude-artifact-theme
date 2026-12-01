@@ -1,0 +1,10 @@
+{
+  "name": "artifact-theme",
+  "version": "1.0.0",
+  "description": "HTML ページ(Artifact)のライト/ダーク切り替え、無彩色と意味別アクセントの配色、アイコン、先頭へ戻るボタン、決まり文句のない文言、描画しての検査を一式で行うスキル",
+  "author": { "name": "BoxPistols", "url": "https://github.com/BoxPistols" },
+  "homepage": "https://github.com/BoxPistols/claude-artifact-theme",
+  "repository": "https://github.com/BoxPistols/claude-artifact-theme",
+  "license": "MIT",
+  "keywords": ["artifact", "html", "dark-mode", "oklch", "ux-writing", "accessibility"]
+}

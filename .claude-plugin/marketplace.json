@@ -1,0 +1,12 @@
+{
+  "name": "boxpistols-artifact-theme",
+  "description": "BoxPistols が配布する artifact-theme スキル",
+  "owner": { "name": "BoxPistols", "url": "https://github.com/BoxPistols" },
+  "plugins": [
+    {
+      "name": "artifact-theme",
+      "source": "./plugins/artifact-theme",
+      "description": "HTML ページの配色・ライト/ダーク・アイコン・文言・描画検査を一式で行う"
+    }
+  ]
+}
