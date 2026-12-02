@@ -80,6 +80,10 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .theme button .i { width: 14px; height: 14px; }
 .theme button + button { border-left: 1px solid var(--line); }
 .theme button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 500; }
+/* 本文の幅の切り替え:「狭い」は本文と見出しのバーを960pxに収める */
+:root[data-width="narrow"] .wrap, :root[data-width="narrow"] .top-inner { max-width: 960px; }
+/* 画面が960px前後より狭いと、どちらを選んでも幅が変わらないので隠す */
+@media (max-width: 1000px) { .width-switch { display: none; } }
 
 /* 全体の枠: 左に目次、右に本文 */
 .wrap { max-width: 1240px; margin: 0 auto; display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 40px; padding: 32px max(16px, env(safe-area-inset-right, 0px)) 96px max(16px, env(safe-area-inset-left, 0px)); }
@@ -208,6 +212,8 @@ footer { color: var(--muted); font-size: 13px; }
   <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></symbol>
   <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
   <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-wide" viewBox="0 0 24 24"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></symbol>
+  <symbol id="i-narrow" viewBox="0 0 24 24"><path d="M3 12h7M14 12h7M7 8l4 4-4 4M17 8l-4 4 4 4"/></symbol>
   <symbol id="i-arrowup" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
   <symbol id="i-package" viewBox="0 0 24 24"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/></symbol>
@@ -223,6 +229,10 @@ footer { color: var(--muted); font-size: 13px; }
 <header class="top">
   <div class="top-inner">
     <h1><svg class="i i-lg c-cyan"><use href="#i-book"/></svg>ページの題名<small>副題を短く1行</small></h1>
+    <div class="theme width-switch" role="group" aria-label="本文の幅">
+      <button type="button" data-width-choice="wide" aria-pressed="true" title="広い(最大1240px)"><svg class="i"><use href="#i-wide"/></svg><span>広い</span></button>
+      <button type="button" data-width-choice="narrow" aria-pressed="false" title="狭い(最大960px)"><svg class="i"><use href="#i-narrow"/></svg><span>狭い</span></button>
+    </div>
     <div class="theme" role="group" aria-label="表示テーマ">
       <button type="button" data-theme-choice="auto" aria-pressed="true" aria-label="自動"><svg class="i"><use href="#i-monitor"/></svg><span>自動</span></button>
       <button type="button" data-theme-choice="light" aria-pressed="false" aria-label="ライト"><svg class="i"><use href="#i-sun"/></svg><span>ライト</span></button>
@@ -339,6 +349,27 @@ footer { color: var(--muted); font-size: 13px; }
 <button type="button" class="to-top" id="to-top" aria-label="ページの先頭へ" title="ページの先頭へ"><svg class="i i-lg"><use href="#i-arrowup"/></svg></button>
 
 <script>
+// 本文の幅の切り替え: data-width 属性だけを書き換える。選んだ幅はこのブラウザに残す
+(function () {
+  var KEY = 'width-choice';
+  var root = document.documentElement;
+  var buttons = document.querySelectorAll('[data-width-choice]');
+  function apply(choice) {
+    if (choice === 'narrow') root.setAttribute('data-width', 'narrow'); else root.removeAttribute('data-width');
+    buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-width-choice') === choice)); });
+  }
+  var saved = 'wide';
+  try { saved = localStorage.getItem(KEY) || 'wide'; } catch (e) {}
+  apply(saved === 'narrow' ? 'narrow' : 'wide');
+  buttons.forEach(function (b) {
+    b.addEventListener('click', function () {
+      var choice = b.getAttribute('data-width-choice');
+      apply(choice);
+      try { localStorage.setItem(KEY, choice); } catch (e) {}
+    });
+  });
+})();
+
 // テーマの切り替え: data-theme 属性だけを書き換え、色は CSS のトークンに任せる
 (function () {
   var KEY = 'theme-choice';
