@@ -11,6 +11,7 @@ Claude が HTML ページ(claude.ai の Artifact、単体の .html)を作ると�
 | アイコン | 見出し・目次・ボタン・状態に SVG のアイコンを付ける(雛形に約30種類) |
 | ページの先頭へ | 縦に長いページの右下に付ける |
 | 文言 | 見出しを中身の名詞にし、比喩・流行語・定型の締めを使わない |
+| ケースの選択とAIの壁打ち | 方針や手順のページに、状況を選ぶと「やること・やらないこと・理由」が出る部品と、ページの本文を前提にClaudeへ相談できる入力欄を付ける(claude.aiのArtifactの`sample`能力) |
 | 検査 | 4つのテーマ状態と携帯幅で描画し、コントラスト比・文字の大きさ・中立色の彩度・切り替え・先頭へボタン・見出しの形を調べる |
 
 ## 見た目
@@ -53,6 +54,7 @@ claude-artifact-theme/
 │       ├── SKILL.md                     手順と守ること
 │       ├── references/design.md         色・アイコン・レイアウトの決まり
 │       ├── references/writing.md        文言の決まりと点検表
+│       ├── references/interaction.md    ケースの選択とAIの壁打ちの作り方
 │       ├── assets/starter.html          雛形(トークン・切り替え・アイコン・先頭へボタン入り)
 │       └── scripts/check-theme.js       描画して調べる検査スクリプト
 ├── docs/images/                         README のスクリーンショット
