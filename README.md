@@ -159,7 +159,8 @@ cd claude-artifact-theme
 
 - 声はブラウザと OS に入っているものを使います。Artifact は外部への通信ができないため、VOICEVOX やクラウドの音声合成は使えません
 - 見出しごとの「読む」、再生・一時停止・前へ・次へ、話速と声の選択、読んでいる箇所の強調があります
-- Edge の「Nanami Online (Natural)」や macOS の Kyoko(拡張)など、自然な声があれば一覧の先頭に出ます
+- 既定はこの端末の中で合成する声です。Edge の「Nanami Online (Natural)」などのオンラインの声は、読む文章がブラウザの提供元に送られるため、一覧で別の欄に分け、選んだときだけ使います
+- macOS の Kyoko(拡張)など、端末に入っている自然な声があれば一覧の先頭に出ます
 
 手順と制約は `references/read-aloud.md` にあります。
 
