@@ -77,14 +77,15 @@ const textOf = (el) => el.tagName !== "TR" ? clean(el)
     }).filter(Boolean).join("。");
 
 
-// ---- 項目と塊 ----
+// ---- 項目 ----
 // 項目は本文の並び（DOM の順）に並べる。どのまとまりに入るかは別に持つ（入れ子の section でも順が逆にならない）
-const groups = [], units = [], chunks = [];
+// 文章は読む直前にその時点の本文から作る（タブの切り替えなどで本文が変わっても、表示どおりに読む）
+const groups = [], units = [];
 function build() {
   const root = CFG.root();
   const defs = CFG.groups().filter((g) => g.el);
   const owners = new Map(defs.map((g, i) => [g.el, i]));
-  const ownerOf = (c) => { for (let p = c; p && p !== document.body.parentElement; p = p.parentElement) if (owners.has(p)) return owners.get(p); return -1; };
+  const ownerOf = (c) => { for (let p = c; p; p = p.parentElement) if (owners.has(p)) return owners.get(p); return -1; };
   const cand = new Map(); // 要素 → まとまりの番号（-1 はまとまりの外）
   defs.forEach((g, i) => g.el.querySelectorAll(g.select).forEach((c) => { if (ownerOf(c) === i) cand.set(c, i); }));
   if (CFG.outside) root.querySelectorAll(CFG.outside).forEach((c) => { if (ownerOf(c) === -1) cand.set(c, -1); });
@@ -94,24 +95,20 @@ function build() {
   defs.forEach((g) => groups.push({ name: g.name, heading: g.heading, units: [] }));
   let outsideGi = -1;
   for (const el of outer) {
-    const parts = pieces(textOf(el));
-    if (!parts.length) continue;
     let gi = cand.get(el);
     if (gi === -1) { if (outsideGi < 0) { outsideGi = groups.length; groups.push({ name: CFG.outsideName, heading: null, units: [] }); } gi = outsideGi; }
     el.classList.add("tts-unit");
-    const u = units.length;
-    units.push({ el, g: gi, first: chunks.length, n: parts.length });
-    groups[gi].units.push(u);
-    parts.forEach((t) => chunks.push({ u, t }));
+    groups[gi].units.push(units.length);
+    units.push({ el, g: gi });
   }
 }
+const shown = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
 const unitOfEl = (el) => units.findIndex((u) => u.el === el || u.el.contains(el));
-// 画面に見えている最初の項目の、最初の塊（途中から読み始める位置）
+// 画面に見えている最初の項目（途中から読み始める位置）。ページの先頭にいるときは最初の項目
 function firstVisible() {
-  if (scrollY < 8) return 0; // ページの先頭にいるときは最初から
-  const line = topGap();
-  const i = units.findIndex((u) => u.el.getClientRects().length && u.el.getBoundingClientRect().bottom > line);
-  return i < 0 ? 0 : units[i].first;
+  const line = scrollY < 8 ? -Infinity : topGap();
+  const i = units.findIndex((u) => shown(u.el) && u.el.getBoundingClientRect().bottom > line);
+  return i < 0 ? 0 : i;
 }
 
 // ---- 声 ----
@@ -144,13 +141,14 @@ function canSpeak() {
   return false;
 }
 // 1回の発話を作る。止めた発話の通知は g（世代番号）で捨てる
-function utter(text, g, onend) {
+function utter(text, g, onend, onmark) {
   const v = pickVoice();
   if (!v) return;
   const u = new SpeechSynthesisUtterance(text);
   u.voice = v; u.lang = v.lang; u.rate = pref.rate;
   u.onstart = () => clearTimeout(watchdog);
   if (onend) u.onend = () => { if (g === gen) onend(); };
+  if (onmark) u.onboundary = (e) => { if (g === gen && e.name !== "sentence") onmark(e.charIndex); };
   u.onerror = (e) => {
     if (g !== gen || e.error === "canceled" || e.error === "interrupted") return;
     halt(); state = state === "saying" ? "idle" : "paused";
@@ -161,66 +159,90 @@ function utter(text, g, onend) {
 }
 
 // ---- プレーヤー ----
-// state: idle 待機 / playing 読み上げ中 / paused 一時停止 / saying 単発の読み上げ中
-// queue は読む塊の番号の並び。ページ全体（mode -1）か、1つのまとまり（mode = まとまりの番号）
-let state = "idle", queue = [], qi = 0, mode = -1, gen = 0, held = [], marked = null, watchdog = 0;
-const queueOf = (gi) => gi < 0 ? chunks.map((_, i) => i) : groups[gi].units.flatMap((u) => Array.from({ length: units[u].n }, (_, k) => units[u].first + k));
-const curChunk = () => chunks[queue[qi]];
+// state: idle 待機 / loading 声の一覧を待っている / playing 読み上げ中 / paused 一時停止 / saying 単発の読み上げ中
+// queue は読む項目の番号の並び。ページ全体（mode -1）か、1つのまとまり（mode = まとまりの番号）
+// 位置は qi（並びの何番目）、pi（項目の中の何番目の塊）、off（塊の中の何文字目。一時停止した所から続けるため）
+let state = "idle", queue = [], qi = 0, pi = 0, off = 0, parts = [], mode = -1, gen = 0, held = [], marked = null, watchdog = 0;
+const queueOf = (gi) => gi < 0 ? units.map((_, i) => i) : groups[gi].units.slice();
+const curUnit = () => queue[qi];
 function halt() { gen++; if (OK) synth.cancel(); clearTimeout(watchdog); held = []; return gen; }
-function speakAt(q) {
+// 並びの q 番目の項目から読む。表示されていない項目と、文が無い項目は飛ばす
+function speakFrom(q, p = 0, o = 0) {
   const g = halt();
+  for (; q < queue.length; q++, p = 0, o = 0) {
+    const el = units[queue[q]].el;
+    if (!shown(el)) continue;
+    if (!(q === qi && parts.length && (p > 0 || o > 0))) parts = pieces(textOf(el)); // 同じ項目の続きは、分けた文をそのまま使う
+    if (parts.length) break;
+  }
   if (q >= queue.length) { stop(); return; }
-  qi = q; state = "playing";
-  mark(curChunk().u); ui();
+  qi = q; pi = Math.min(p, parts.length - 1); off = o; state = "playing";
+  mark(curUnit()); ui();
   watchdog = setTimeout(() => { if (g === gen) ui("音が出ないときは、端末の音量と声の選択を確かめてください"); }, 4000);
   if (synth.paused) synth.resume();
-  utter(curChunk().t, g, () => speakAt(q + 1));
+  const base = off;
+  utter(parts[pi].slice(base), g,
+    () => (pi + 1 < parts.length ? speakFrom(qi, pi + 1) : speakFrom(qi + 1)),
+    (i) => { off = base + i; }); // 単語の切れ目ごとに、塊の中の位置を覚える
 }
-// 声の一覧を待つ間に止められたら、待ち終わっても始めない
-async function play(gi, fromChunk) {
+// 声の一覧を待つ。待っている間も停止ボタンと Esc で止められ、止められたら待ち終わっても始めない
+async function ready(nextState) {
   const g = halt();
+  if (!jaVoices().length) { state = "loading"; ui(); }
   await waitVoices();
-  if (g !== gen || !canSpeak()) return;
+  if (g !== gen) return false;
+  if (!pickVoice()) { state = "idle"; queue = []; mode = -1; unmark(); canSpeak(); return false; } // 理由は canSpeak が表示する
+  state = nextState;
+  return true;
+}
+async function play(gi, fromUnit) {
+  if (!(await ready("playing"))) return;
   mode = gi; queue = queueOf(gi);
-  const q = fromChunk == null ? 0 : queue.indexOf(fromChunk);
-  speakAt(q < 0 ? 0 : q);
+  const q = fromUnit == null ? 0 : queue.indexOf(fromUnit);
+  qi = -1; parts = [];
+  speakFrom(q < 0 ? 0 : q);
 }
 function pause() { halt(); state = "paused"; ui(); }
-function stop() { halt(); state = "idle"; queue = []; qi = 0; mode = -1; unmark(); ui(); }
+function stop() { halt(); state = "idle"; queue = []; qi = pi = off = 0; parts = []; mode = -1; unmark(); ui(); }
 function toggle() {
-  if (state === "saying") return stop();
-  if (!chunks.length) return;
+  if (state === "saying" || state === "loading") return stop();
+  if (!units.length) return;
   if (state === "playing") pause();
-  else if (state === "paused") speakAt(qi);
+  else if (state === "paused") speakFrom(qi, pi, off); // 止めた塊の、止めた単語から続ける
   else play(-1, firstVisible());
 }
-// 塊の番号へ移る。いまの並びに無ければ（節の外へ出たら）ページ全体の並びに切り替える
-function jump(ci) {
-  if (!chunks.length || ci < 0) return;
-  if (!queue.includes(ci)) { mode = -1; queue = queueOf(-1); }
-  const q = queue.indexOf(ci);
-  if (state === "playing") speakAt(q); else { qi = q; state = "paused"; mark(curChunk().u); ui(); }
+// 項目の番号へ移る。いまの並びに無ければ（節の外へ出たら）ページ全体の並びに切り替える
+function jump(u) {
+  if (u < 0 || !units.length) return;
+  if (!queue.includes(u)) { mode = -1; queue = queueOf(-1); }
+  const q = queue.indexOf(u);
+  parts = [];
+  if (state === "playing") speakFrom(q);
+  else { qi = q; pi = off = 0; state = "paused"; mark(u); ui(); }
 }
-const unitStart = (q) => { const u = chunks[queue[q]].u; while (q > 0 && chunks[queue[q - 1]].u === u) q--; return q; };
-function next() { const u = curChunk().u; let q = qi; while (q < queue.length && chunks[queue[q]].u === u) q++; if (q < queue.length) jump(queue[q]); }
-function prev() { const s = unitStart(qi); jump(queue[qi > s ? s : s > 0 ? unitStart(s - 1) : 0]); }
+function next() { for (let q = qi + 1; q < queue.length; q++) if (shown(units[queue[q]].el)) return jump(queue[q]); }
+// 項目の途中なら項目の頭へ、頭なら1つ前の（表示されている）項目へ
+function prev() {
+  if (pi > 0 || off > 0) return jump(queue[qi]);
+  for (let q = qi - 1; q >= 0; q--) if (shown(units[queue[q]].el)) return jump(queue[q]);
+  jump(queue[qi]);
+}
 // 見出しの「読む」：その節を頭から読む。その節を読んでいる最中なら一時停止・再開
 function playGroup(gi) {
   if (mode === gi && state === "playing") return pause();
-  if (mode === gi && state === "paused") return speakAt(qi);
+  if (mode === gi && state === "paused") return speakFrom(qi, pi, off);
   play(gi, null);
 }
 // 短い文を1回だけ読む（クイズの問題など）。プレーヤーは止める。読んでいる間は停止ボタンと Esc で止まる
 async function say(text) {
   if (!OK) return;
-  const g = halt();
-  await waitVoices();
-  if (g !== gen) return;
   unmark();
-  const parts = pieces(text);
-  if (!parts.length || !canSpeak()) { if (state !== "idle") { state = "idle"; ui(); } return; }
-  state = "saying"; ui();
-  parts.forEach((t, i) => utter(t, g, i === parts.length - 1 ? () => { state = "idle"; ui(); } : null));
+  const ps = pieces(text);
+  if (!ps.length) { stop(); return; }
+  if (!(await ready("saying"))) return;
+  const g = gen;
+  ui();
+  ps.forEach((t, i) => utter(t, g, i === ps.length - 1 ? () => { state = "idle"; ui(); } : null));
 }
 
 // ---- ハイライトと追従。利用者が自分でスクロールした直後は追いかけない ----
@@ -241,24 +263,25 @@ function unmark() { if (marked) marked.classList.remove("tts-on"); marked = null
 
 // ---- 表示 ----
 const SECBTN = [];
-const LABEL = { playing: "一時停止", saying: "読み上げを止める", paused: "続きを読む", idle: "表示している所から読む" };
+const LABEL = { playing: "一時停止", saying: "読み上げを止める", loading: "読み上げを止める", paused: "続きを読む", idle: "表示している所から読む" };
 function ui(msg) {
-  const idle = state === "idle", saying = state === "saying", playing = state === "playing";
-  playB.innerHTML = `<svg class="i"><use href="#i-${playing ? "pause" : saying ? "stop" : "play"}"/></svg>`;
+  const idle = state === "idle", busy = state === "saying" || state === "loading", playing = state === "playing";
+  playB.innerHTML = `<svg class="i"><use href="#i-${playing ? "pause" : busy ? "stop" : "play"}"/></svg>`;
   playB.setAttribute("aria-label", LABEL[state]); playB.title = LABEL[state] + "（Esc で終了）";
-  playB.disabled = !saying && !chunks.length;
-  prevB.disabled = nextB.disabled = idle || saying;
+  playB.disabled = !busy && !units.length;
+  prevB.disabled = nextB.disabled = idle || busy;
   stopB.disabled = idle;
-  const c = idle || saying ? null : curChunk();
-  const gi = c ? units[c.u].g : -1;
+  const u = idle || busy ? -1 : curUnit();
+  const gi = u >= 0 ? units[u].g : -1;
   SECBTN.forEach((b, i) => b && b.setAttribute("aria-pressed", String(i === gi && playing && mode === i)));
   document.documentElement.classList.toggle("tts-active", playing || state === "paused");
-  lab.classList.toggle("err", !!msg || (idle && !chunks.length));
+  lab.classList.toggle("err", !!msg || (idle && !units.length));
   if (msg) { lab.textContent = msg; return; }
-  if (saying) { lab.innerHTML = `<svg class="i"><use href="#i-vol"/></svg><span>読み上げ中</span>`; return; }
-  if (idle && !chunks.length) { lab.textContent = "読み上げる文が見つかりません（CFG.groups を確かめてください）"; return; }
+  if (state === "loading") { lab.innerHTML = `<svg class="i"><use href="#i-vol"/></svg><span>声を準備しています</span>`; return; }
+  if (state === "saying") { lab.innerHTML = `<svg class="i"><use href="#i-vol"/></svg><span>読み上げ中</span>`; return; }
+  if (idle && !units.length) { lab.textContent = "読み上げる文が見つかりません（CFG.groups を確かめてください）"; return; }
   if (idle) { lab.innerHTML = `<svg class="i"><use href="#i-vol"/></svg><span>表示中の所から読む</span>`; return; }
-  const g = groups[gi], k = g.units.indexOf(c.u) + 1, n = g.units.length;
+  const g = groups[gi], k = g.units.indexOf(u) + 1, n = g.units.length;
   lab.innerHTML = `<b>${esc(g.name)}</b><span class="n">${k} / ${n}</span><span>${state === "paused" ? "一時停止中。" : ""}文をクリックでそこへ</span>`;
 }
 
@@ -291,21 +314,25 @@ function init() {
   nextB.addEventListener("click", next);
   stopB.addEventListener("click", stop);
   rateS.addEventListener("change", () => { pref.rate = +rateS.value; savePref(); });
-  voiceS.addEventListener("change", () => { pref.voice = voiceS.value; savePref(); if (state === "playing") speakAt(qi); });
+  voiceS.addEventListener("change", () => { pref.voice = voiceS.value; savePref(); if (state === "playing") speakFrom(qi, pi, off); });
   // 読み上げ中・一時停止中は、文をクリックするとそこへ移る（リンク・ボタン・入力欄・文字の選択は邪魔しない）
   document.addEventListener("click", (e) => {
     if (state !== "playing" && state !== "paused") return;
     if (e.target.closest("a,button,input,select,textarea,label,summary,[contenteditable],.tts,nav")) return;
     if (String(getSelection && getSelection()).trim()) return;
     const u = unitOfEl(e.target);
-    if (u >= 0) jump(units[u].first);
+    if (u >= 0) jump(u);
   });
   addEventListener("keydown", (e) => {
-    if (e.key !== "Escape" || state === "idle") return;
+    if (e.key !== "Escape" || state === "idle") return; // 声の準備中・単発の読み上げ中も止める
     if (e.target.closest && e.target.closest("input,textarea,select,[contenteditable]")) return;
     stop();
   });
   addEventListener("pagehide", () => synth.cancel());
+  // 固定のバーが最後の行を隠さないよう、バーの実際の高さだけ下に余白を取る（携帯幅では段数が変わる）
+  const barEl = $("tts");
+  const pad = () => document.documentElement.style.setProperty("--tts-h", Math.ceil(barEl.getBoundingClientRect().height) + "px");
+  if (window.ResizeObserver) new ResizeObserver(pad).observe(barEl); else pad();
   ui();
 }
 init();

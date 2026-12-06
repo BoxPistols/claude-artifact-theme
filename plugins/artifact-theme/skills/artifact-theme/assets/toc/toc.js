@@ -7,7 +7,7 @@
 // - 見出しに id が無ければ付ける。[data-toc-skip] の付いた見出し、隠れた見出しは入れない
 // - 目次の文字は見出しと同じ。長いときは見出しに data-toc-label="短い名前" を付ける
 const nav = document.querySelector("nav.toc");
-if (!nav) return;
+if (!nav || document.documentElement.hasAttribute("data-no-toc")) { if (nav) nav.hidden = true; return; } // 目次を外したページは <html data-no-toc>
 const box = nav.querySelector("[data-toc-list]") || nav;
 const root = document.querySelector("main") || document.body;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -15,7 +15,8 @@ const NARROW = matchMedia("(max-width: 820px)");
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 const horizontal = () => nav.classList.contains("toc--bar") || NARROW.matches;
 
-let hs = [...root.querySelectorAll("h1,h2,h3")].filter((h) => !h.closest("nav,header,[hidden],[data-toc-skip],.tts"));
+// 表示されていない見出し（display:none、閉じた details の中など）は入れない。飛べず、現在位置の判定も狂うため
+let hs = [...root.querySelectorAll("h1,h2,h3")].filter((h) => !h.closest("nav,header,[hidden],[data-toc-skip],.tts") && h.getClientRects().length > 0);
 if (hs.filter((h) => h.tagName === "H1").length === 1) hs = hs.filter((h) => h.tagName !== "H1");
 if (!hs.length) { nav.hidden = true; return; }
 const top = Math.min(...hs.map((h) => +h.tagName[1]));
@@ -48,13 +49,18 @@ items.forEach((it) => { it.a = main.querySelector(`a[href="#${CSS.escape(it.h.id
 
 // 上に固定された帯の高さを、目次の位置とスクロールの余白に使う
 const head = document.querySelector("header.top, header");
+const SUB_ROW = 44; // 2段目（小見出し）の高さの見込み
 let headH = 0;
+const hasSub = tops.some((t) => t.kids.length);
 function measure() {
   const hp = head ? getComputedStyle(head).position : "";
-  headH = head && (hp === "sticky" || hp === "fixed") ? head.getBoundingClientRect().height : 0;
+  // 帯の下端 = 帯の top（iPhone の安全領域など）+ 高さ
+  headH = head && (hp === "sticky" || hp === "fixed") ? (parseFloat(getComputedStyle(head).top) || 0) + head.getBoundingClientRect().height : 0;
   const bar = horizontal() && getComputedStyle(nav).position === "sticky";
   // 2段目は重ねて出すので、見えているときだけ高さを足す（飛んだ先の見出しが隠れないように）
-  const navH = bar ? nav.getBoundingClientRect().height + (sub.childElementCount ? sub.getBoundingClientRect().height : 0) : 0;
+  // 2段目は重ねて出すので、小見出しのある節が1つでもあれば常にその高さを取っておく
+  // （目次から飛んだ先で2段目が出ても、見出しが隠れないように。出る・出ないで余白を変えると判定もずれる）
+  const navH = bar ? nav.getBoundingClientRect().height + (hasSub ? SUB_ROW : 0) : 0;
   const s = document.documentElement.style;
   s.setProperty("--head-h", headH + "px");
   s.setProperty("--sticky-h", headH + navH + "px");
@@ -69,7 +75,6 @@ function keepVisible(list, a) {
 }
 // 今いる見出しを決める線。横の帯では、帯の下から2段目の分だけ下に固定する。
 // 2段目（小見出し）の有無で線を動かすと、2段目が出る→線が下がる→節が変わって2段目が消える→線が上がる、を繰り返して点滅する
-const SUB_ROW = 44;
 function readLine() {
   // 帯が上に貼り付いたときの位置で決める（読み込み直後の、まだ流れの中にある位置では決めない）
   if (horizontal() && getComputedStyle(nav).position === "sticky") return headH + nav.getBoundingClientRect().height + SUB_ROW + 8;
@@ -85,10 +90,12 @@ function show(it) {
   for (let p = it; p; p = p.parent) p.a.parentElement.classList.add("open");
   if (t !== curTop) {
     curTop = t;
-    sub.innerHTML = t.kids.map((k) => `<li><a href="#${esc(k.h.id)}" data-lv="${k.lv}"><span>${esc(label(k.h))}</span></a></li>`).join("");
+    // 2段目には、その節の下の見出しを全部（孫の見出しも）並べる
+    const desc = []; (function walk(n) { n.kids.forEach((k) => { desc.push(k); walk(k); }); })(t);
+    sub.innerHTML = desc.map((k) => `<li><a href="#${esc(k.h.id)}" data-lv="${k.lv}"><span>${esc(label(k.h))}</span></a></li>`).join("");
     measure();
   }
-  sub.querySelectorAll("a").forEach((a) => { if (a.getAttribute("href") === "#" + it.h.id || (it.parent && a.getAttribute("href") === "#" + it.parent.h.id && it.lv > 1)) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); });
+  sub.querySelectorAll("a").forEach((a) => { if (a.getAttribute("href") === "#" + it.h.id) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); });
   if (horizontal()) { keepVisible(main, t.a); keepVisible(sub, sub.querySelector("[aria-current]")); }
   else if (nav.scrollHeight > nav.clientHeight) {
     const r = it.a.getBoundingClientRect(), nr = nav.getBoundingClientRect();

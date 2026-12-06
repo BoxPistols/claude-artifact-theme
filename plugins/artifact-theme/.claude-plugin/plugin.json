@@ -1,6 +1,6 @@
 {
   "name": "artifact-theme",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "HTML ページ(Artifact)のライト/ダーク切り替え、無彩色と意味別アクセントの配色、アイコン、h1〜h3 の追従する目次、読み上げ(Web Speech)、先頭へ戻るボタン、決まり文句のない文言、描画しての検査を一式で行うスキル",
   "author": {
     "name": "BoxPistols",

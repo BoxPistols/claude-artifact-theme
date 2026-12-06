@@ -1,6 +1,6 @@
 /* 読み上げ（Web Speech）。バーは左下、先頭へのボタンは右下 */
 /* 色の変数は assets/starter.html と同じ名前（--bg --surface --line --fg --muted --cyan --cyan-weak --on-accent --purple --pink）。雛形を使わないページでは名前を合わせる */
-body{padding-bottom:120px} /* 固定のバーが最後の行を隠さないように */
+body{padding-bottom:calc(var(--tts-h,104px) + 32px)} /* 固定のバーが最後の行を隠さないように。--tts-h は reader.js がバーの実際の高さを入れる */
 .tts .i,.tts-sec .i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .tts{position:fixed;left:max(16px,env(safe-area-inset-left));right:76px;bottom:max(16px,env(safe-area-inset-bottom));max-width:780px;z-index:10;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:0 6px 24px oklch(0 0 0/.14)}
 .tts button{display:inline-grid;place-items:center;width:40px;height:40px;padding:0;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);cursor:pointer}
