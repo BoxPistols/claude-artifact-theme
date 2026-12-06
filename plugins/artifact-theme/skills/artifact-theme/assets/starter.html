@@ -191,7 +191,8 @@ nav.toc.toc--bar .toc-sub:empty{display:none}
 nav.toc.toc--bar :is(li,a){flex:none;white-space:nowrap}
 nav.toc.toc--bar .toc-sub a{font-size:13px;padding:3px 10px}
 @media (max-width:820px){
-  nav.toc{position:sticky;top:var(--head-h,0px);z-index:5;max-height:none;overflow:visible;background:var(--bg);border-bottom:1px solid var(--line);margin-inline:-16px;padding:6px 16px}
+  nav.toc{position:sticky;top:var(--head-h,0px);z-index:5;max-height:none;overflow:visible;background:var(--bg);border-bottom:1px solid var(--line)}
+  nav.toc:not(.toc--bar){margin-inline:-16px;padding:6px 16px} /* 本文の列の中に置いたときは画面の端まで広げる */
   nav.toc :is(.toc-main,.toc-sub){display:flex;gap:4px;overflow-x:auto;position:relative;scrollbar-width:thin}
   nav.toc ol ol{display:none!important}
   nav.toc .toc-sub{border-top:1px solid var(--line);margin-top:6px;padding-top:6px}
