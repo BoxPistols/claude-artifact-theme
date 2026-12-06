@@ -57,13 +57,29 @@ function measure() {
   // 帯の下端 = 帯の top（iPhone の安全領域など）+ 高さ
   headH = head && (hp === "sticky" || hp === "fixed") ? (parseFloat(getComputedStyle(head).top) || 0) + head.getBoundingClientRect().height : 0;
   const bar = horizontal() && getComputedStyle(nav).position === "sticky";
-  // 2段目は重ねて出すので、見えているときだけ高さを足す（飛んだ先の見出しが隠れないように）
   // 2段目は重ねて出すので、小見出しのある節が1つでもあれば常にその高さを取っておく
   // （目次から飛んだ先で2段目が出ても、見出しが隠れないように。出る・出ないで余白を変えると判定もずれる）
   const navH = bar ? nav.getBoundingClientRect().height + (hasSub ? SUB_ROW : 0) : 0;
   const s = document.documentElement.style;
   s.setProperty("--head-h", headH + "px");
   s.setProperty("--sticky-h", headH + navH + "px");
+  watchStuck();
+}
+
+// 横の帯が上に貼り付いているときだけ2段目を出す。貼り付く前（ページの先頭付近）は、
+// 2段目が本文の上に重なって見出しや文章を隠すため
+// 帯の上端が「帯の高さ+1px」の線より上にあれば貼り付いている。線の上下が変わったときだけ知らせが来る
+let stuckIO = null, stuckAt = -1;
+function watchStuck() {
+  if (!("IntersectionObserver" in window)) { nav.classList.add("is-stuck"); return; }
+  const at = Math.round(headH);
+  if (stuckIO && at === stuckAt) return;
+  stuckAt = at;
+  if (stuckIO) stuckIO.disconnect();
+  stuckIO = new IntersectionObserver(([e]) => {
+    nav.classList.toggle("is-stuck", e.intersectionRatio < 1 && e.boundingClientRect.top <= at + 1);
+  }, { rootMargin: `-${at + 1}px 0px 0px 0px`, threshold: 1 });
+  stuckIO.observe(nav);
 }
 
 // 今いる見出し
