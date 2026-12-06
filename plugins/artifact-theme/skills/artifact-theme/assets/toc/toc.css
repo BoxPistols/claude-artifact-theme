@@ -15,7 +15,8 @@ nav.toc .toc-sub{display:none}
 nav.toc.toc--bar{position:sticky;top:var(--head-h,0px);z-index:5;max-height:none;overflow:visible;background:var(--bg);border-bottom:1px solid var(--line)}
 nav.toc.toc--bar :is(.toc-main,.toc-sub){display:flex;gap:4px;overflow-x:auto;position:relative;scrollbar-width:thin}
 nav.toc.toc--bar ol ol{display:none}
-nav.toc.toc--bar .toc-sub{border-top:1px solid var(--line);margin-top:6px;padding-top:6px}
+/* 2段目は帯の下に重ねて出す。流れの中で高さを変えると本文がずれ、今いる節が入れ替わって点滅する */
+nav.toc.toc--bar .toc-sub{position:absolute;left:0;right:0;top:100%;margin:0;padding:6px var(--toc-pad,16px);background:var(--bg);border-block:1px solid var(--line)}
 nav.toc.toc--bar .toc-sub:empty{display:none}
 nav.toc.toc--bar :is(li,a){flex:none;white-space:nowrap}
 nav.toc.toc--bar .toc-sub a{font-size:13px;padding:3px 10px}
@@ -24,7 +25,7 @@ nav.toc.toc--bar .toc-sub a{font-size:13px;padding:3px 10px}
   nav.toc:not(.toc--bar){margin-inline:-16px;padding:6px 16px} /* 本文の列の中に置いたときは画面の端まで広げる */
   nav.toc :is(.toc-main,.toc-sub){display:flex;gap:4px;overflow-x:auto;position:relative;scrollbar-width:thin}
   nav.toc ol ol{display:none!important}
-  nav.toc .toc-sub{border-top:1px solid var(--line);margin-top:6px;padding-top:6px}
+  nav.toc .toc-sub{position:absolute;left:0;right:0;top:100%;margin:0;padding:6px var(--toc-pad,16px);background:var(--bg);border-block:1px solid var(--line)}
   nav.toc .toc-sub:empty{display:none}
   nav.toc :is(li,a){flex:none;white-space:nowrap}
   nav.toc a{font-size:13px}

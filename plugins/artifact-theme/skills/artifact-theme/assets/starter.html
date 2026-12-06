@@ -187,7 +187,8 @@ nav.toc .toc-sub{display:none}
 nav.toc.toc--bar{position:sticky;top:var(--head-h,0px);z-index:5;max-height:none;overflow:visible;background:var(--bg);border-bottom:1px solid var(--line)}
 nav.toc.toc--bar :is(.toc-main,.toc-sub){display:flex;gap:4px;overflow-x:auto;position:relative;scrollbar-width:thin}
 nav.toc.toc--bar ol ol{display:none}
-nav.toc.toc--bar .toc-sub{border-top:1px solid var(--line);margin-top:6px;padding-top:6px}
+/* 2段目は帯の下に重ねて出す。流れの中で高さを変えると本文がずれ、今いる節が入れ替わって点滅する */
+nav.toc.toc--bar .toc-sub{position:absolute;left:0;right:0;top:100%;margin:0;padding:6px var(--toc-pad,16px);background:var(--bg);border-block:1px solid var(--line)}
 nav.toc.toc--bar .toc-sub:empty{display:none}
 nav.toc.toc--bar :is(li,a){flex:none;white-space:nowrap}
 nav.toc.toc--bar .toc-sub a{font-size:13px;padding:3px 10px}
@@ -196,7 +197,7 @@ nav.toc.toc--bar .toc-sub a{font-size:13px;padding:3px 10px}
   nav.toc:not(.toc--bar){margin-inline:-16px;padding:6px 16px} /* 本文の列の中に置いたときは画面の端まで広げる */
   nav.toc :is(.toc-main,.toc-sub){display:flex;gap:4px;overflow-x:auto;position:relative;scrollbar-width:thin}
   nav.toc ol ol{display:none!important}
-  nav.toc .toc-sub{border-top:1px solid var(--line);margin-top:6px;padding-top:6px}
+  nav.toc .toc-sub{position:absolute;left:0;right:0;top:100%;margin:0;padding:6px var(--toc-pad,16px);background:var(--bg);border-block:1px solid var(--line)}
   nav.toc .toc-sub:empty{display:none}
   nav.toc :is(li,a){flex:none;white-space:nowrap}
   nav.toc a{font-size:13px}
@@ -544,10 +545,13 @@ items.forEach((it) => { it.a = main.querySelector(`a[href="#${CSS.escape(it.h.id
 
 // 上に固定された帯の高さを、目次の位置とスクロールの余白に使う
 const head = document.querySelector("header.top, header");
+let headH = 0;
 function measure() {
   const hp = head ? getComputedStyle(head).position : "";
-  const headH = head && (hp === "sticky" || hp === "fixed") ? head.getBoundingClientRect().height : 0;
-  const navH = horizontal() && getComputedStyle(nav).position === "sticky" ? nav.getBoundingClientRect().height : 0;
+  headH = head && (hp === "sticky" || hp === "fixed") ? head.getBoundingClientRect().height : 0;
+  const bar = horizontal() && getComputedStyle(nav).position === "sticky";
+  // 2段目は重ねて出すので、見えているときだけ高さを足す（飛んだ先の見出しが隠れないように）
+  const navH = bar ? nav.getBoundingClientRect().height + (sub.childElementCount ? sub.getBoundingClientRect().height : 0) : 0;
   const s = document.documentElement.style;
   s.setProperty("--head-h", headH + "px");
   s.setProperty("--sticky-h", headH + navH + "px");
@@ -560,12 +564,17 @@ function keepVisible(list, a) {
   const l = a.offsetLeft, r = l + a.offsetWidth;
   if (l < list.scrollLeft || r > list.scrollLeft + list.clientWidth) list.scrollTo({ left: Math.max(0, l - 24), behavior: reduce.matches ? "auto" : "smooth" });
 }
-function update() {
-  const line = (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 72) + 8;
-  let it = items[0];
-  for (const x of items) { if (x.h.getBoundingClientRect().top <= line) it = x; else break; }
-  if ((innerHeight + scrollY) >= document.documentElement.scrollHeight - 2) it = items[items.length - 1];
-  if (it === cur) return;
+// 今いる見出しを決める線。横の帯では、帯の下から2段目の分だけ下に固定する。
+// 2段目（小見出し）の有無で線を動かすと、2段目が出る→線が下がる→節が変わって2段目が消える→線が上がる、を繰り返して点滅する
+const SUB_ROW = 44;
+function readLine() {
+  // 帯が上に貼り付いたときの位置で決める（読み込み直後の、まだ流れの中にある位置では決めない）
+  if (horizontal() && getComputedStyle(nav).position === "sticky") return headH + nav.getBoundingClientRect().height + SUB_ROW + 8;
+  return (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 72) + 8;
+}
+// 今いる見出しを目次に示す
+function show(it) {
+  if (!it || it === cur) return;
   cur = it;
   let t = it; while (t.parent) t = t.parent;
   items.forEach((x) => { x.a.removeAttribute("aria-current"); x.a.parentElement.classList.remove("open"); });
@@ -583,12 +592,39 @@ function update() {
     if (r.top < nr.top || r.bottom > nr.bottom) nav.scrollTop += r.top - nr.top - nr.height / 3;
   }
 }
-let raf = 0;
-const onScroll = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; update(); }); };
-addEventListener("scroll", onScroll, { passive: true });
-addEventListener("resize", () => { measure(); cur = null; update(); });
-if (window.ResizeObserver) new ResizeObserver(() => measure()).observe(nav);
-measure(); update();
+
+// 見出しが線をまたいだときだけ、今いる見出しを決め直す（スクロールのたびには計算しない）
+// Intersection Observer は「見える・見えない」が変わった見出ししか知らせない。画面の外から外へ一気に飛んだ見出しは
+// 知らせが来ないので、知らせが来たら全部の見出しの位置を1回だけ読んで決める
+let atEnd = false, io = null, lineNow = -1;
+function pick() {
+  const line = lineNow < 0 ? readLine() : lineNow;
+  let it = items[0];
+  for (const x of items) { if (x.h.getBoundingClientRect().top <= line) it = x; else break; }
+  show(atEnd ? items[items.length - 1] : it);
+}
+function observe() {
+  if (!("IntersectionObserver" in window)) return;
+  const line = Math.max(0, Math.round(readLine()));
+  if (io && line === lineNow) return; // 線が動いていなければ作り直さない
+  lineNow = line;
+  if (io) io.disconnect();
+  // 監視の枠は「線から画面の下端まで」。見出しがこの枠に出入りしたら決め直す
+  io = new IntersectionObserver(pick, { rootMargin: `-${line}px 0px 0px 0px`, threshold: 0 });
+  items.forEach((x) => io.observe(x.h));
+}
+// 見出しのない長い節の中で一気に飛んだときの備え。スクロールが止まったときに1回だけ決め直す
+addEventListener("scrollend", pick);
+// 本文の終わりに1pxの印を置き、見えたら最後の見出しを今いる所にする（最後の節が短くて線まで届かないとき）
+if ("IntersectionObserver" in window) {
+  const end = document.createElement("div");
+  end.setAttribute("aria-hidden", "true"); end.dataset.tocSkip = ""; end.style.cssText = "height:1px;margin-top:-1px";
+  root.append(end);
+  new IntersectionObserver(([e]) => { atEnd = e.isIntersecting && scrollY > 0; pick(); }).observe(end);
+}
+addEventListener("resize", () => { measure(); cur = null; observe(); pick(); });
+if (window.ResizeObserver) new ResizeObserver(() => { measure(); observe(); }).observe(nav);
+measure(); observe(); pick();
 })();
 /* @end */
 </script>
