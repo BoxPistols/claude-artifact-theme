@@ -189,7 +189,7 @@ nav.toc.toc--bar :is(.toc-main,.toc-sub){display:flex;gap:4px;overflow-x:auto;po
 nav.toc.toc--bar ol ol{display:none}
 /* 2段目は帯の下に重ねて出す。流れの中で高さを変えると本文がずれ、今いる節が入れ替わって点滅する */
 nav.toc.toc--bar .toc-sub{position:absolute;left:0;right:0;top:100%;margin:0;padding:6px var(--toc-pad,16px);background:var(--bg);border-block:1px solid var(--line)}
-nav.toc.toc--bar .toc-sub:empty{display:none}
+nav.toc.toc--bar .toc-sub:empty,nav.toc.toc--bar:not(.is-stuck) .toc-sub{display:none}
 nav.toc.toc--bar :is(li,a){flex:none;white-space:nowrap}
 nav.toc.toc--bar .toc-sub a{font-size:13px;padding:3px 10px}
 @media (max-width:820px){
@@ -198,7 +198,7 @@ nav.toc.toc--bar .toc-sub a{font-size:13px;padding:3px 10px}
   nav.toc :is(.toc-main,.toc-sub){display:flex;gap:4px;overflow-x:auto;position:relative;scrollbar-width:thin}
   nav.toc ol ol{display:none!important}
   nav.toc .toc-sub{position:absolute;left:0;right:0;top:100%;margin:0;padding:6px var(--toc-pad,16px);background:var(--bg);border-block:1px solid var(--line)}
-  nav.toc .toc-sub:empty{display:none}
+  nav.toc .toc-sub:empty,nav.toc:not(.is-stuck) .toc-sub{display:none}
   nav.toc :is(li,a){flex:none;white-space:nowrap}
   nav.toc a{font-size:13px}
   nav.toc .toc-sub a{padding:3px 10px}
@@ -557,13 +557,29 @@ function measure() {
   // 帯の下端 = 帯の top（iPhone の安全領域など）+ 高さ
   headH = head && (hp === "sticky" || hp === "fixed") ? (parseFloat(getComputedStyle(head).top) || 0) + head.getBoundingClientRect().height : 0;
   const bar = horizontal() && getComputedStyle(nav).position === "sticky";
-  // 2段目は重ねて出すので、見えているときだけ高さを足す（飛んだ先の見出しが隠れないように）
   // 2段目は重ねて出すので、小見出しのある節が1つでもあれば常にその高さを取っておく
   // （目次から飛んだ先で2段目が出ても、見出しが隠れないように。出る・出ないで余白を変えると判定もずれる）
   const navH = bar ? nav.getBoundingClientRect().height + (hasSub ? SUB_ROW : 0) : 0;
   const s = document.documentElement.style;
   s.setProperty("--head-h", headH + "px");
   s.setProperty("--sticky-h", headH + navH + "px");
+  watchStuck();
+}
+
+// 横の帯が上に貼り付いているときだけ2段目を出す。貼り付く前（ページの先頭付近）は、
+// 2段目が本文の上に重なって見出しや文章を隠すため
+// 帯の上端が「帯の高さ+1px」の線より上にあれば貼り付いている。線の上下が変わったときだけ知らせが来る
+let stuckIO = null, stuckAt = -1;
+function watchStuck() {
+  if (!("IntersectionObserver" in window)) { nav.classList.add("is-stuck"); return; }
+  const at = Math.round(headH);
+  if (stuckIO && at === stuckAt) return;
+  stuckAt = at;
+  if (stuckIO) stuckIO.disconnect();
+  stuckIO = new IntersectionObserver(([e]) => {
+    nav.classList.toggle("is-stuck", e.intersectionRatio < 1 && e.boundingClientRect.top <= at + 1);
+  }, { rootMargin: `-${at + 1}px 0px 0px 0px`, threshold: 1 });
+  stuckIO.observe(nav);
 }
 
 // 今いる見出し
