@@ -99,9 +99,9 @@ claude-artifact-theme/
 
 | 使う場所 | 入れ方 | 新しい版を受け取る |
 |---|---|---|
-| claude.ai の Web、デスクトップアプリのチャット、スマホアプリ | zip をアップロード(下の手順) | 新しい zip をアップロードし直す |
+| claude.ai の Web、デスクトップアプリのチャット、スマホアプリ | zip をアップロード(下の手順)。アカウントに入るので、どの端末でも使える | 自動では更新されない。古いものを消して新しい zip をアップロードし直す |
 | 組織のメンバー全員(Team・Enterprise) | 組織のオーナーが zip を登録 | オーナーが新しい zip を登録し直す |
-| Claude Code の CLI、デスクトップアプリの Code | プラグインとして入れる(下の手順) | `/plugin marketplace update boxpistols-artifact-theme`。自動更新もできる |
+| Claude Code の CLI、デスクトップアプリの Code | プラグインとして入れる(下の手順) | `/plugin marketplace update boxpistols-artifact-theme`。Mac ごとに自動更新をオンにすれば自動 |
 | 手元でスキルを書き換えながら使う | 個人のスキルとしてリンク(下の手順) | `git pull` |
 
 ### claude.ai(Web・デスクトップアプリ)
@@ -110,7 +110,18 @@ claude-artifact-theme/
 2. claude.ai の **Customize > Skills** で「+」→「Create skill」→「Upload a skill」を選び、zip をアップロードする
 3. 一覧で artifact-theme をオンにする
 
-コード実行(Code execution and file creation)がオンになっている必要があります。新しい版を入れるときは、一覧の古い artifact-theme を消してから新しい zip をアップロードします。
+コード実行(Code execution and file creation)がオンになっている必要があります。
+
+スキルはアカウントに入るので、1回アップロードすれば、同じアカウントでサインインしたどの Mac・ブラウザ・スマホでも使えます。
+
+#### 新しい版に入れ替える
+
+claude.ai のスキルは自動では更新されません。新しい版が出たら、次の手順で入れ替えます(どれか1台で行えば、すべての端末に反映されます)。
+
+1. [Releases](https://github.com/BoxPistols/claude-artifact-theme/releases) で新しい版の `artifact-theme.zip` を取得する
+2. **Customize > Skills** の一覧で、古い artifact-theme を削除する(残すと新旧2つが並びます)
+3. 「+」→「Create skill」→「Upload a skill」で新しい zip をアップロードし、オンにする
+4. 新しいチャットで使う
 
 ### claude.ai(組織のメンバー全員に配る)
 
@@ -127,7 +138,32 @@ claude plugin install artifact-theme@boxpistols-artifact-theme
 
 セッションの中では `/plugin marketplace add BoxPistols/claude-artifact-theme` でも登録できます。呼び出しは `/artifact-theme:artifact-theme`。HTML ページを作る依頼なら、呼ばなくても自動で読まれます。
 
-更新はセッションで `/plugin marketplace update boxpistols-artifact-theme`、またはシェルで `claude plugin update artifact-theme@boxpistols-artifact-theme`。自動で更新したいときは、`/plugin` の Marketplaces でこのマーケットプレイスの自動更新をオンにします。GitHub の SSH 鍵が無い環境では、環境変数 `CLAUDE_CODE_PLUGIN_PREFER_HTTPS=1` を設定してください。
+GitHub の SSH 鍵が無い環境では、環境変数 `CLAUDE_CODE_PLUGIN_PREFER_HTTPS=1` を設定してください。
+
+#### 新しい版に更新する
+
+手で更新するときは、セッションで `/plugin marketplace update boxpistols-artifact-theme`、またはシェルで `claude plugin update artifact-theme@boxpistols-artifact-theme` を実行します。
+
+自動で更新するには、マーケットプレイスの自動更新をオンにします。公式以外のマーケットプレイスは、最初はオフです。設定は Mac ごと(`~/.claude`)なので、使う Mac それぞれで1回行います。
+
+- 画面で行う(ターミナルの CLI だけ):セッションで `/plugin` を開き、Marketplaces タブで boxpistols-artifact-theme を選んで自動更新をオンにする。デスクトップアプリの Code では `/plugin` のパネルが開かないので、次の設定ファイルの方法を使う
+- 設定ファイルで行う(CLI・デスクトップアプリ共通):`~/.claude/settings.json` に次を書く。ファイルが既にあり、`extraKnownMarketplaces` や `enabledPlugins` が書かれているときは、同じキーをもう1つ作らず、それぞれの中に項目を足す。まだ入れていない Mac でも、次に起動したときにマーケットプレイスの登録とプラグインの取得まで自動で行われます。dotfiles で設定を同期していれば、全部の Mac が同じ状態になります
+
+```json
+{
+  "extraKnownMarketplaces": {
+    "boxpistols-artifact-theme": {
+      "source": { "source": "github", "repo": "BoxPistols/claude-artifact-theme" },
+      "autoUpdate": true
+    }
+  },
+  "enabledPlugins": {
+    "artifact-theme@boxpistols-artifact-theme": true
+  }
+}
+```
+
+自動更新は、セッションで最初のメッセージを送ってから最大10分ほど後に確認されます。「Plugin updated」と出たら `/reload-plugins` を実行すると、そのセッションから新しい版になります。実行しなくても、次に起動したときには新しい版です。版番号(`plugin.json` の `version`)が上がったときだけ更新されます。環境変数 `DISABLE_AUTOUPDATER=1` などを設定していると自動更新は止まります。
 
 ### Claude Code(個人のスキルとして入れる)
 
