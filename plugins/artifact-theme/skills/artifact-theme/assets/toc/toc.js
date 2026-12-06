@@ -5,6 +5,7 @@
 // - 広い幅：左の列に縦の一覧。h3 は今いる節の下だけ開く
 // - 狭い幅（または nav に toc--bar）：上の帯に横の一覧。2段目に今いる節の小見出しを出す
 // - 見出しに id が無ければ付ける。[data-toc-skip] の付いた見出し、隠れた見出しは入れない
+// - 目次の文字は見出しと同じ。長いときは見出しに data-toc-label="短い名前" を付ける
 const nav = document.querySelector("nav.toc");
 if (!nav) return;
 const box = nav.querySelector("[data-toc-list]") || nav;
@@ -18,7 +19,9 @@ let hs = [...root.querySelectorAll("h1,h2,h3")].filter((h) => !h.closest("nav,he
 if (hs.filter((h) => h.tagName === "H1").length === 1) hs = hs.filter((h) => h.tagName !== "H1");
 if (!hs.length) { nav.hidden = true; return; }
 const top = Math.min(...hs.map((h) => +h.tagName[1]));
+// 目次に出す文字。長い見出しは data-toc-label で短くできる
 const label = (h) => {
+  if (h.dataset.tocLabel) return h.dataset.tocLabel;
   const c = h.cloneNode(true);
   c.querySelectorAll("button,svg,small,[data-toc-skip]").forEach((x) => x.remove());
   return c.textContent.replace(/\s+/g, " ").trim();

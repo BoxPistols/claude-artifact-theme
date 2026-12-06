@@ -9,6 +9,7 @@ nav.toc a[data-lv="1"],nav.toc a[data-lv="2"]{font-size:13px;padding:4px 10px}
 nav.toc a:hover{background:var(--surface-2,var(--surface));color:var(--fg)}
 nav.toc a[aria-current="true"]{background:var(--cyan-weak);color:var(--fg);font-weight:600}
 nav.toc a[aria-current="true"] .i{color:var(--cyan)}
+nav.toc .toc-main>li.open>a:not([aria-current]){color:var(--fg);font-weight:600} /* 今いる節（小見出しを読んでいるとき） */
 nav.toc .toc-sub{display:none}
 /* 横の帯（狭い幅と .toc--bar で同じ見た目） */
 nav.toc.toc--bar{position:sticky;top:var(--head-h,0px);z-index:5;max-height:none;overflow:visible;background:var(--bg);border-bottom:1px solid var(--line)}
