@@ -1,0 +1,18 @@
+<!-- 読み上げバー。</body>の直前、reader.js より前に置く。ページに #i-play があれば下の i-play は消してよい -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5l12 7.5-12 7.5z"/></symbol>
+  <symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 5v14M19 5l-9 7 9 7z"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M18 5v14M5 5l9 7-9 7z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></symbol>
+</svg>
+<div class="tts" id="tts" role="region" aria-label="読み上げ">
+  <button type="button" id="tts-play" aria-label="読み上げを始める" title="読み上げを始める"><svg class="i"><use href="#i-play"/></svg></button>
+  <button type="button" id="tts-prev" aria-label="前の項目へ" title="前の項目へ" disabled><svg class="i"><use href="#i-prev"/></svg></button>
+  <button type="button" id="tts-next" aria-label="次の項目へ" title="次の項目へ" disabled><svg class="i"><use href="#i-next"/></svg></button>
+  <button type="button" id="tts-stop" aria-label="読み上げを終える" title="読み上げを終える（Esc）" disabled><svg class="i"><use href="#i-stop"/></svg></button>
+  <span class="tts-lab" id="tts-lab" aria-live="polite"></span>
+  <select id="tts-rate" aria-label="話す速さ"></select>
+  <select id="tts-voice" aria-label="声"></select>
+</div>

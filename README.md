@@ -11,6 +11,7 @@ Claude が HTML ページ(claude.ai の Artifact、単体の .html)を作ると�
 | アイコン | 見出し・目次・ボタン・状態に SVG のアイコンを付ける(雛形に約30種類) |
 | ページの先頭へ | 縦に長いページの右下に付ける |
 | 文言 | 見出しを中身の名詞にし、比喩・流行語・定型の締めを使わない |
+| 読み上げ(任意) | 頼まれたときだけ、ブラウザ内蔵の声でページを読み上げるバーを付ける。見出しごとの「読む」、話速と声の選択、読んでいる箇所の強調 |
 | 検査 | 4つのテーマ状態と携帯幅で描画し、コントラスト比・文字の大きさ・中立色の彩度・切り替え・先頭へボタン・見出しの形を調べる |
 
 ## 見た目
@@ -53,7 +54,9 @@ claude-artifact-theme/
 │       ├── SKILL.md                     手順と守ること
 │       ├── references/design.md         色・アイコン・レイアウトの決まり
 │       ├── references/writing.md        文言の決まりと点検表
+│       ├── references/read-aloud.md     読み上げを付けるときの手順(任意)
 │       ├── assets/starter.html          雛形(トークン・切り替え・アイコン・先頭へボタン入り)
+│       ├── assets/read-aloud/           読み上げの部品(CSS・HTML・JS)
 │       └── scripts/check-theme.js       描画して調べる検査スクリプト
 ├── docs/images/                         README のスクリーンショット
 ├── tools/build-zip.sh                   claude.ai 用の zip を dist/ に作る
@@ -97,6 +100,16 @@ cd claude-artifact-theme
 ```
 
 呼び出しは `/artifact-theme`。プロジェクトだけで使うときは、`plugins/artifact-theme/skills/artifact-theme` をそのプロジェクトの `.claude/skills/` にコピーしてコミットします。
+
+## 読み上げ(任意)
+
+「このページを読み上げられるようにして」のように頼むと、ページの左下に読み上げのバーが付きます。頼まなければ付きません。
+
+- 声はブラウザと OS に入っているものを使います。Artifact は外部への通信ができないため、VOICEVOX やクラウドの音声合成は使えません
+- 見出しごとの「読む」、再生・一時停止・前へ・次へ、話速と声の選択、読んでいる箇所の強調があります
+- Edge の「Nanami Online (Natural)」や macOS の Kyoko(拡張)など、自然な声があれば一覧の先頭に出ます
+
+手順と制約は `references/read-aloud.md` にあります。
 
 ## 検査の準備
 
