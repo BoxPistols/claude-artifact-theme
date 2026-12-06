@@ -11,7 +11,8 @@ Claude が HTML ページ(claude.ai の Artifact、単体の .html)を作ると�
 | アイコン | 見出し・目次・ボタン・状態に SVG のアイコンを付ける(雛形に約30種類) |
 | ページの先頭へ | 縦に長いページの右下に付ける |
 | 文言 | 見出しを中身の名詞にし、比喩・流行語・定型の締めを使わない |
-| 読み上げ(任意) | 頼まれたときだけ、ブラウザ内蔵の声でページを読み上げるバーを付ける。見出しごとの「読む」、話速と声の選択、読んでいる箇所の強調 |
+| 目次 | 見出し h1〜h3 から自動で作る。広い幅は左の列、狭い幅は上の帯で、スクロールに追従する |
+| 読み上げ | ブラウザ内蔵の声でページを読み上げるバーを付ける。表示中の所から読む、文のクリックでそこへ移る、見出しごとの「読む」、話速と声の選択、読んでいる箇所の強調 |
 | 検査 | 4つのテーマ状態と携帯幅で描画し、コントラスト比・文字の大きさ・中立色の彩度・切り替え・先頭へボタン・見出しの形を調べる |
 
 ## 見た目
@@ -54,12 +55,14 @@ claude-artifact-theme/
 │       ├── SKILL.md                     手順と守ること
 │       ├── references/design.md         色・アイコン・レイアウトの決まり
 │       ├── references/writing.md        文言の決まりと点検表
-│       ├── references/read-aloud.md     読み上げを付けるときの手順(任意)
-│       ├── assets/starter.html          雛形(トークン・切り替え・アイコン・先頭へボタン入り)
-│       ├── assets/read-aloud/           読み上げの部品(CSS・HTML・JS)
+│       ├── references/read-aloud.md     読み上げの動きと組み込み方
+│       ├── assets/starter.html          雛形(トークン・切り替え・アイコン・目次・読み上げ・先頭へボタン入り)
+│       ├── assets/toc/                  目次の部品(CSS・JS)。正本
+│       ├── assets/read-aloud/           読み上げの部品(CSS・HTML・JS)。正本
 │       └── scripts/check-theme.js       描画して調べる検査スクリプト
 ├── docs/images/                         README のスクリーンショット
-├── tools/build-zip.sh                   claude.ai 用の zip を dist/ に作る
+├── tools/sync-starter.mjs               部品を雛形に流し込む(雛形の印の間は手で直さない)
+├── tools/build-zip.sh                   claude.ai 用の zip を dist/ に作る(雛形と部品がずれていたら止まる)
 ├── tools/install-local.sh               ~/.claude/skills/ にリンクを張る
 └── dist/artifact-theme.zip              claude.ai にアップロードする zip
 ```
@@ -101,9 +104,12 @@ cd claude-artifact-theme
 
 呼び出しは `/artifact-theme`。プロジェクトだけで使うときは、`plugins/artifact-theme/skills/artifact-theme` をそのプロジェクトの `.claude/skills/` にコピーしてコミットします。
 
-## 読み上げ(任意)
+## 目次と読み上げ
 
-「このページを読み上げられるようにして」のように頼むと、ページの左下に読み上げのバーが付きます。頼まなければ付きません。
+どちらも標準で付きます。要らないときは「目次は付けないで」「読み上げは要らない」と頼みます。
+
+- 目次は見出し h1〜h3 から作ります。広い幅では左の列、狭い幅では上の帯に出て、スクロールしても見えたままです。今いる節の小見出し(h3)も出ます
+- 読み上げのバーはページの左下に出ます。再生すると、いま画面に見えている所から読みます。読んでいる間は、文をクリックするとそこへ移ります
 
 - 声はブラウザと OS に入っているものを使います。Artifact は外部への通信ができないため、VOICEVOX やクラウドの音声合成は使えません
 - 見出しごとの「読む」、再生・一時停止・前へ・次へ、話速と声の選択、読んでいる箇所の強調があります
@@ -131,8 +137,9 @@ node <スキルのフォルダ>/scripts/check-theme.js page.html
 
 1. `plugins/artifact-theme/.claude-plugin/plugin.json` の `version` を上げる。上げないと、プラグインの利用者に変更が届きません
 2. `claude plugin validate .` と `claude plugin validate ./plugins/artifact-theme` が通ることを確かめる
-3. `./tools/build-zip.sh` で `dist/artifact-theme.zip` を作り直す。表示される一覧のすべての行が `artifact-theme/` で始まっていれば正しい形です
-4. コミットして push し、GitHub の Releases に zip を添付する
+3. 部品(`assets/toc/`・`assets/read-aloud/`)を直したら `node tools/sync-starter.mjs` で雛形に流し込む
+4. `./tools/build-zip.sh` で `dist/artifact-theme.zip` を作り直す。表示される一覧のすべての行が `artifact-theme/` で始まっていれば正しい形です
+5. コミットして push し、GitHub の Releases に zip を添付する
 
 ## ライセンス
 

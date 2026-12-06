@@ -19,6 +19,9 @@ body{padding-bottom:120px} /* 固定のバーが最後の行を隠さないよ�
 .tts-sec[aria-pressed="true"]{background:var(--cyan-weak);border-color:var(--cyan);font-weight:600}
 .tts-on:not(tr){background:var(--cyan-weak)!important;box-shadow:0 0 0 2px var(--cyan);border-radius:6px}
 tr.tts-on>td{background:var(--cyan-weak)}
+/* 読み上げ中・一時停止中は、文をクリックするとそこへ移る */
+html.tts-active .tts-unit{cursor:pointer}
+html.tts-active .tts-unit:not(.tts-on):hover{background:var(--surface-2,var(--surface));border-radius:6px}
 /* 狭い幅では表示を上の段に回し、声の選択も残す（隠さない） */
 @media (max-width:700px){.tts-lab{order:-1;flex-basis:100%}.tts select{flex:1 1 110px;max-width:none}}
 @media (max-width:600px){.tts{right:72px}.tts-sec .t{display:none}}
