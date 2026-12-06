@@ -119,9 +119,9 @@ claude-artifact-theme/
 claude.ai のスキルは自動では更新されません。新しい版が出たら、次の手順で入れ替えます(どれか1台で行えば、すべての端末に反映されます)。
 
 1. [Releases](https://github.com/BoxPistols/claude-artifact-theme/releases) で新しい版の `artifact-theme.zip` を取得する
-2. **Customize > Skills** の一覧で、古い artifact-theme を削除する(同じ名前のスキルは2つ置けません)
+2. **Customize > Skills** の一覧で、古い artifact-theme を削除する(残すと新旧2つが並びます)
 3. 「+」→「Create skill」→「Upload a skill」で新しい zip をアップロードし、オンにする
-4. 新しいチャットを始める(開いているチャットには、前の版が残っていることがあります)
+4. 新しいチャットで使う
 
 ### claude.ai(組織のメンバー全員に配る)
 
@@ -147,7 +147,7 @@ GitHub の SSH 鍵が無い環境では、環境変数 `CLAUDE_CODE_PLUGIN_PREFE
 自動で更新するには、マーケットプレイスの自動更新をオンにします。公式以外のマーケットプレイスは、最初はオフです。設定は Mac ごと(`~/.claude`)なので、使う Mac それぞれで1回行います。
 
 - 画面で行う:セッションで `/plugin` を開き、Marketplaces タブで boxpistols-artifact-theme を選んで自動更新をオンにする
-- 設定ファイルで行う:`~/.claude/settings.json` に次を書く。まだ入れていない Mac でも、次に起動したときにマーケットプレイスの登録とプラグインの取得まで自動で行われます。dotfiles で設定を同期していれば、全部の Mac が同じ状態になります
+- 設定ファイルで行う:`~/.claude/settings.json` に次を書く(ファイルが既にあるときは、上書きせず2つの項目を足す)。まだ入れていない Mac でも、次に起動したときにマーケットプレイスの登録とプラグインの取得まで自動で行われます。dotfiles で設定を同期していれば、全部の Mac が同じ状態になります
 
 ```json
 {
