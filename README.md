@@ -1,6 +1,8 @@
 # artifact-theme
 
-Claude が HTML ページ(claude.ai の Artifact、単体の .html)を作るときに、配色・ライト/ダーク・アイコン・文言・検査を一式で整えるスキルです。claude.ai と Claude Code(CLI・デスクトップ)の両方で使えます。
+Claude が HTML ページ(claude.ai の Artifact、単体の .html)を作るときに、配色・ライト/ダーク・アイコン・目次・読み上げ・文言・検査を一式で整えるスキルです。claude.ai(Web・デスクトップのチャット)と Claude Code(CLI・デスクトップの Code)の両方で使えます。
+
+入れた後は、Claude に「〜のページを作って」と頼むだけで使われます。呼び出しの操作は要りません。
 
 ## できること
 
@@ -11,36 +13,62 @@ Claude が HTML ページ(claude.ai の Artifact、単体の .html)を作ると�
 | アイコン | 見出し・目次・ボタン・状態に SVG のアイコンを付ける(雛形に約30種類) |
 | ページの先頭へ | 縦に長いページの右下に付ける |
 | 文言 | 見出しを中身の名詞にし、比喩・流行語・定型の締めを使わない |
+| 目次 | 見出し h1〜h3 から自動で作る。広い幅は左の列、狭い幅は上の帯で、スクロールに追従する |
+| 読み上げ | ブラウザ内蔵の声でページを読み上げるバーを付ける。表示中の所から読む、文のクリックでそこへ移る、見出しごとの「読む」、話速と声の選択、読んでいる箇所の強調 |
 | 検査 | 4つのテーマ状態と携帯幅で描画し、コントラスト比・文字の大きさ・中立色の彩度・切り替え・先頭へボタン・見出しの形を調べる |
 
 ## 見た目
 
-雛形 `assets/starter.html` をそのまま表示したものです。ライト/ダークは右上の切り替えか、OS の設定で変わります。
+雛形 `assets/starter.html` をそのまま表示したものです。ライト/ダークは右上の切り替えか、OS の設定で変わります。左に目次、左下に読み上げのバーが付きます。
 
 | ライト | ダーク |
 |---|---|
 | ![ライト表示](docs/images/starter-light.png) | ![ダーク表示](docs/images/starter-dark.png) |
 
-下までスクロールしたとき。右下に「ページの先頭へ」が出ます。
+下までスクロールしたとき。目次は左の列に残り、今いる節が強調されます。右下に「ページの先頭へ」が出ます。
 
 ![スクロール後のダーク表示](docs/images/starter-dark-scrolled.png)
 
-携帯幅(ダーク)。目次は横に並び、テーマの切り替えはアイコンだけになります。
+携帯幅(ダーク)。目次は上の帯になってスクロールに追従し、2段目に今いる節の小見出しが出ます。読み上げのバーは2段に収まります。
 
 <img src="docs/images/starter-mobile-dark.png" alt="携帯幅のダーク表示" width="320">
 
 検査スクリプトの出力例:
 
 ```text
-[0] OSライト・指定なし: 文字67件 最小コントラスト4.75 → OK
+[0] OSライト・指定なし: 文字72件 最小コントラスト4.75 → OK
     見出し 9件を確認。本文を page-text.txt に書き出した
-[1] OSダーク・指定なし: 文字67件 最小コントラスト5.27 → OK
-[2] OSライト・data-theme=dark: 文字67件 最小コントラスト5.27 → OK
-[3] OSダーク・data-theme=light: 文字67件 最小コントラスト4.75 → OK
+[1] OSダーク・指定なし: 文字72件 最小コントラスト5.27 → OK
+[2] OSライト・data-theme=dark: 文字72件 最小コントラスト5.27 → OK
+[3] OSダーク・data-theme=light: 文字72件 最小コントラスト4.75 → OK
 [4] 携帯幅・ダーク: 文字63件 最小コントラスト5.27 → OK
 
 すべて OK。theme-1.png(ダーク)は目でも見る
 ```
+
+## 全体の構成
+
+関係するリポジトリは2つです。Artifact(1枚の HTML)に関わることは、すべてこのリポジトリが正本です。
+
+| リポジトリ | 公開 | 役割 |
+|---|---|---|
+| [BoxPistols/claude-artifact-theme](https://github.com/BoxPistols/claude-artifact-theme)(ここ) | 公開・MIT | artifact-theme スキル。Artifact の配色・目次・読み上げ・文言・検査の正本。claude.ai 用の zip と Claude Code のプラグインを配る |
+| BoxPistols/private-skills の `skills/voice-tts` | 非公開 | アプリ(ブラウザのアプリ・Electron・Node)に読み上げを足す手引きと TypeScript の見本。VOICEVOX やクラウドの音声合成も扱う。Artifact 向けはここを案内するだけで、写しは置かない |
+
+### 直したいこと別の、直す場所
+
+| 直したいこと | 直すファイル | その後 |
+|---|---|---|
+| Claude の進め方・守ること | `plugins/artifact-theme/skills/artifact-theme/SKILL.md` | 版を上げる |
+| 色・アイコン・レイアウト・目次の決まり | `references/design.md` | 版を上げる |
+| 文言の決まり | `references/writing.md` | 版を上げる |
+| 目次の動き・見た目 | `assets/toc/toc.js`・`toc.css` | `node tools/sync-starter.mjs` で雛形に流し込み、版を上げる |
+| 読み上げの動き・見た目 | `assets/read-aloud/reader.js`・`reader.css`・`reader.html`、説明は `references/read-aloud.md` | 同上 |
+| 雛形のそれ以外(見本の中身・レイアウト) | `assets/starter.html` の `@inline` の印の外 | 版を上げる。印の間は手で直さない(流し込みで上書きされる) |
+| 検査の項目 | `scripts/check-theme.js` | 版を上げる |
+| 配布の設定 | `.claude-plugin/marketplace.json`・`plugins/artifact-theme/.claude-plugin/plugin.json` | `claude plugin validate` を通す |
+
+どれを直したときも、最後に「[新しい版を出す](#新しい版を出す作者向け)」の手順で zip とプラグインを更新します。
 
 ## 中身
 
@@ -53,17 +81,28 @@ claude-artifact-theme/
 │       ├── SKILL.md                     手順と守ること
 │       ├── references/design.md         色・アイコン・レイアウトの決まり
 │       ├── references/writing.md        文言の決まりと点検表
-│       ├── assets/starter.html          雛形(トークン・切り替え・アイコン・先頭へボタン入り)
+│       ├── references/read-aloud.md     読み上げの動きと組み込み方
+│       ├── assets/starter.html          雛形(トークン・切り替え・アイコン・目次・読み上げ・先頭へボタン入り)
+│       ├── assets/toc/                  目次の部品(CSS・JS)。正本
+│       ├── assets/read-aloud/           読み上げの部品(CSS・HTML・JS)。正本
 │       └── scripts/check-theme.js       描画して調べる検査スクリプト
 ├── docs/images/                         README のスクリーンショット
-├── tools/build-zip.sh                   claude.ai 用の zip を dist/ に作る
+├── tools/sync-starter.mjs               部品を雛形に流し込む(雛形の印の間は手で直さない)
+├── tools/build-zip.sh                   claude.ai 用の zip を dist/ に作る(雛形と部品がずれていたら止まる)
 ├── tools/install-local.sh               ~/.claude/skills/ にリンクを張る
 └── dist/artifact-theme.zip              claude.ai にアップロードする zip
 ```
 
 ## 入れ方
 
-使う場所に合わせて1つ選びます。同じスキルを2通りで入れると、一覧に2つ並びます。
+使う場所に合わせて選びます。claude.ai と Claude Code は別々に入れます(片方に入れても、もう片方には入りません)。Claude Code の中では、同じスキルを2通りで入れると一覧に2つ並ぶので、どちらか1つにします。
+
+| 使う場所 | 入れ方 | 新しい版を受け取る |
+|---|---|---|
+| claude.ai の Web、デスクトップアプリのチャット、スマホアプリ | zip をアップロード(下の手順) | 新しい zip をアップロードし直す |
+| 組織のメンバー全員(Team・Enterprise) | 組織のオーナーが zip を登録 | オーナーが新しい zip を登録し直す |
+| Claude Code の CLI、デスクトップアプリの Code | プラグインとして入れる(下の手順) | `/plugin marketplace update boxpistols-artifact-theme`。自動更新もできる |
+| 手元でスキルを書き換えながら使う | 個人のスキルとしてリンク(下の手順) | `git pull` |
 
 ### claude.ai(Web・デスクトップアプリ)
 
@@ -71,7 +110,11 @@ claude-artifact-theme/
 2. claude.ai の **Customize > Skills** で「+」→「Create skill」→「Upload a skill」を選び、zip をアップロードする
 3. 一覧で artifact-theme をオンにする
 
-コード実行(Code execution and file creation)がオンになっている必要があります。
+コード実行(Code execution and file creation)がオンになっている必要があります。新しい版を入れるときは、一覧の古い artifact-theme を消してから新しい zip をアップロードします。
+
+### claude.ai(組織のメンバー全員に配る)
+
+Team・Enterprise プランの組織のオーナーが、**Organization settings > Plugins & skills** の「Add」から zip をアップロードすると、組織の全員の **Customize > Skills** に入ります。Claude アカウントでサインインしている Claude Code にも届きます。
 
 ### Claude Code(プラグインとして入れる)
 
@@ -98,6 +141,29 @@ cd claude-artifact-theme
 
 呼び出しは `/artifact-theme`。プロジェクトだけで使うときは、`plugins/artifact-theme/skills/artifact-theme` をそのプロジェクトの `.claude/skills/` にコピーしてコミットします。
 
+## 使い方
+
+入れた後は、ふだんどおり頼むだけです。
+
+- 「〜をまとめたページを作って」「このメモを Artifact にして」→ 雛形から作られ、ライト/ダーク・目次・読み上げ・先頭へボタンが付き、検査してから公開されます
+- 「目次は付けないで」「読み上げは要らない」→ その部品を外します
+- 「この見出しは目次で短く」→ 見出しに `data-toc-label` が付きます
+- すでにあるページに付けたいとき →「このページに artifact-theme の目次と読み上げを付けて」
+
+## 目次と読み上げ
+
+どちらも標準で付きます。要らないときは「目次は付けないで」「読み上げは要らない」と頼みます。
+
+- 目次は見出し h1〜h3 から作ります。広い幅では左の列、狭い幅では上の帯に出て、スクロールしても見えたままです。今いる節の小見出し(h3)も出ます
+- 読み上げのバーはページの左下に出ます。再生すると、いま画面に見えている所から読みます。読んでいる間は、文をクリックするとそこへ移ります
+
+- 声はブラウザと OS に入っているものを使います。Artifact は外部への通信ができないため、VOICEVOX やクラウドの音声合成は使えません
+- 見出しごとの「読む」、再生・一時停止・前へ・次へ、話速と声の選択、読んでいる箇所の強調があります
+- 既定はこの端末の中で合成する声です。Edge の「Nanami Online (Natural)」などのオンラインの声は、読む文章がブラウザの提供元に送られるため、一覧で別の欄に分け、選んだときだけ使います
+- macOS の Kyoko(拡張)など、端末に入っている自然な声があれば一覧の先頭に出ます
+
+手順と制約は `references/read-aloud.md` にあります。
+
 ## 検査の準備
 
 検査スクリプトは Node.js 18 以上と Playwright を使います。Claude Code では、初めての実行時に Bash の許可を求められます。
@@ -116,10 +182,21 @@ node <スキルのフォルダ>/scripts/check-theme.js page.html
 
 ## 新しい版を出す(作者向け)
 
-1. `plugins/artifact-theme/.claude-plugin/plugin.json` の `version` を上げる。上げないと、プラグインの利用者に変更が届きません
-2. `claude plugin validate .` と `claude plugin validate ./plugins/artifact-theme` が通ることを確かめる
-3. `./tools/build-zip.sh` で `dist/artifact-theme.zip` を作り直す。表示される一覧のすべての行が `artifact-theme/` で始まっていれば正しい形です
-4. コミットして push し、GitHub の Releases に zip を添付する
+作業はブランチで行い、PR を通して `main` にマージします。`main` に入った時点で、Claude Code のプラグインの利用者に届きます(版を上げている場合)。claude.ai の利用者には、Releases の zip で届けます。
+
+1. ブランチを切って直す(直す場所は「[全体の構成](#全体の構成)」)
+2. 部品(`assets/toc/`・`assets/read-aloud/`)を直したら `node tools/sync-starter.mjs` で雛形に流し込む
+3. 検査する: `node plugins/artifact-theme/skills/artifact-theme/scripts/check-theme.js plugins/artifact-theme/skills/artifact-theme/assets/starter.html`
+4. `plugins/artifact-theme/.claude-plugin/plugin.json` の `version` を上げる。上げないと、プラグインの利用者に変更が届きません
+5. `claude plugin validate .` と `claude plugin validate ./plugins/artifact-theme` が通ることを確かめる
+6. `./tools/build-zip.sh` で `dist/artifact-theme.zip` を作り直す。雛形と部品がずれていると止まります。表示される一覧のすべての行が `artifact-theme/` で始まっていれば正しい形です
+7. 見た目が変わったら `docs/images/` のスクリーンショットも撮り直す
+8. コミットして PR を出し、レビューを通してマージする
+9. タグ `v<版>` で GitHub の Releases を作り、`dist/artifact-theme.zip` を添付する
+
+```bash
+gh release create v1.1.0 dist/artifact-theme.zip --title "v1.1.0" --notes "変更点"
+```
 
 ## ライセンス
 

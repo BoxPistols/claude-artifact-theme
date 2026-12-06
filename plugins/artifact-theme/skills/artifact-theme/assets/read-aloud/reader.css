@@ -1,0 +1,30 @@
+/* 読み上げ（Web Speech）。バーは左下、先頭へのボタンは右下 */
+/* 色の変数は assets/starter.html と同じ名前（--bg --surface --line --fg --muted --cyan --cyan-weak --on-accent --purple --pink）。雛形を使わないページでは名前を合わせる */
+body{padding-bottom:120px} /* 固定のバーが最後の行を隠さないように */
+.tts .i,.tts-sec .i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tts{position:fixed;left:max(16px,env(safe-area-inset-left));right:76px;bottom:max(16px,env(safe-area-inset-bottom));max-width:780px;z-index:10;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:0 6px 24px oklch(0 0 0/.14)}
+.tts button{display:inline-grid;place-items:center;width:40px;height:40px;padding:0;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);cursor:pointer}
+.tts button .i{color:var(--fg)}
+.tts #tts-play{width:44px;height:44px;background:var(--cyan);border-color:var(--cyan)}
+.tts #tts-play .i{color:var(--on-accent)}
+.tts button:disabled{opacity:.4;cursor:default}
+.tts-lab{flex:1 1 150px;display:flex;gap:6px;align-items:center;font-size:14px;line-height:1.4;color:var(--muted);overflow:hidden;white-space:nowrap}
+.tts-lab b{color:var(--fg);font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.tts-lab .n{color:var(--purple);font-variant-numeric:tabular-nums}
+.tts-lab.err{white-space:normal;color:var(--pink)}
+.tts select{min-height:40px;max-width:210px;padding:0 8px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);font:inherit;font-size:14px}
+.tts button:focus-visible,.tts select:focus-visible,.tts-sec:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.tts-sec{margin-left:auto;flex:none;display:inline-flex;gap:6px;align-items:center;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--fg);font:inherit;font-size:14px;font-weight:400;cursor:pointer}
+.tts-sec .i{color:var(--cyan)}
+.tts-sec[aria-pressed="true"]{background:var(--cyan-weak);border-color:var(--cyan);font-weight:600}
+.tts-on:not(tr){background:var(--cyan-weak)!important;box-shadow:0 0 0 2px var(--cyan);border-radius:6px}
+tr.tts-on>td{background:var(--cyan-weak)}
+/* 読み上げ中・一時停止中は、文をクリックするとそこへ移る */
+html.tts-active .tts-unit{cursor:pointer}
+html.tts-active .tts-unit:not(.tts-on):hover{background:var(--surface-2,var(--surface));border-radius:6px}
+/* 狭い幅では表示を上の段に回し、声の選択も残す（隠さない） */
+@media (max-width:700px){.tts-lab{order:-1;flex-basis:100%}.tts select{flex:1 1 110px;max-width:none}}
+@media (max-width:600px){.tts{right:72px}.tts-sec .t{display:none}
+  /* 携帯幅は2段に収める：待機中は案内の文を隠し、話速はボタンと同じ段に置く */
+  html:not(.tts-active) .tts-lab:not(.err){display:none}
+  .tts #tts-rate{flex:0 0 84px}}
