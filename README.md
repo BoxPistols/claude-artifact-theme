@@ -95,6 +95,8 @@ claude-artifact-theme/
 
 ## 入れ方
 
+新しい版が出たことを知るには、GitHub でこのリポジトリの **Watch** → **Custom** → **Releases** をオンにします。版が出るたびに通知が届き、その本文に更新のしかたが書いてあります。
+
 使う場所に合わせて選びます。claude.ai と Claude Code は別々に入れます(片方に入れても、もう片方には入りません)。Claude Code の中では、同じスキルを2通りで入れると一覧に2つ並ぶので、どちらか1つにします。
 
 | 使う場所 | 入れ方 | 新しい版を受け取る |
@@ -228,10 +230,21 @@ node <スキルのフォルダ>/scripts/check-theme.js page.html
 6. `./tools/build-zip.sh` で `dist/artifact-theme.zip` を作り直す。雛形と部品がずれていると止まります。表示される一覧のすべての行が `artifact-theme/` で始まっていれば正しい形です
 7. 見た目が変わったら `docs/images/` のスクリーンショットも撮り直す
 8. コミットして PR を出し、レビューを通してマージする
-9. タグ `v<版>` で GitHub の Releases を作り、`dist/artifact-theme.zip` を添付する
+9. タグ `v<版>` で GitHub の Releases を作り、`dist/artifact-theme.zip` を添付する。本文には変更点と、利用者向けの更新手順へのリンクを入れる(Watch で通知を受けた人は、この本文を見て更新します)
+10. 自分の環境を新しい版にする。claude.ai は zip を入れ替える([手順](#新しい版に入れ替える))。Claude Code にプラグインとして入れた Mac は、`claude plugin list` を実行し、`artifact-theme` の Version が新しい版になっているかを見る。古いままなら `claude plugin update artifact-theme@boxpistols-artifact-theme`。個人のスキルとしてリンクした Mac は、リポジトリのフォルダで `git pull`(プラグインの更新は届きません)
 
 ```bash
-gh release create v1.1.0 dist/artifact-theme.zip --title "v1.1.0" --notes "変更点"
+v=1.2.0   # 今回の版
+gh release create "v$v" dist/artifact-theme.zip --title "v$v" --notes "$(cat <<EOT
+## 変更点
+- (ここに書く)
+
+## 更新のしかた
+- claude.ai:古い artifact-theme を消して、この zip をアップロードし直す([手順](https://github.com/BoxPistols/claude-artifact-theme#新しい版に入れ替える))
+- Claude Code(プラグイン):自動更新がオンなら何もしなくてよい。環境変数 \`DISABLE_AUTOUPDATER=1\` などで自動更新を止めているときや、手で行うときは \`claude plugin update artifact-theme@boxpistols-artifact-theme\`([手順](https://github.com/BoxPistols/claude-artifact-theme#新しい版に更新する))
+- Claude Code(個人のスキルとしてリンク):リポジトリのフォルダで \`git pull\`
+EOT
+)"
 ```
 
 ## ライセンス
