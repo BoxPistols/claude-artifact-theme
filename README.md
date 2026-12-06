@@ -146,8 +146,8 @@ GitHub の SSH 鍵が無い環境では、環境変数 `CLAUDE_CODE_PLUGIN_PREFE
 
 自動で更新するには、マーケットプレイスの自動更新をオンにします。公式以外のマーケットプレイスは、最初はオフです。設定は Mac ごと(`~/.claude`)なので、使う Mac それぞれで1回行います。
 
-- 画面で行う:セッションで `/plugin` を開き、Marketplaces タブで boxpistols-artifact-theme を選んで自動更新をオンにする
-- 設定ファイルで行う:`~/.claude/settings.json` に次を書く(ファイルが既にあるときは、上書きせず2つの項目を足す)。まだ入れていない Mac でも、次に起動したときにマーケットプレイスの登録とプラグインの取得まで自動で行われます。dotfiles で設定を同期していれば、全部の Mac が同じ状態になります
+- 画面で行う(ターミナルの CLI だけ):セッションで `/plugin` を開き、Marketplaces タブで boxpistols-artifact-theme を選んで自動更新をオンにする。デスクトップアプリの Code では `/plugin` のパネルが開かないので、次の設定ファイルの方法を使う
+- 設定ファイルで行う(CLI・デスクトップアプリ共通):`~/.claude/settings.json` に次を書く。ファイルが既にあり、`extraKnownMarketplaces` や `enabledPlugins` が書かれているときは、同じキーをもう1つ作らず、それぞれの中に項目を足す。まだ入れていない Mac でも、次に起動したときにマーケットプレイスの登録とプラグインの取得まで自動で行われます。dotfiles で設定を同期していれば、全部の Mac が同じ状態になります
 
 ```json
 {
