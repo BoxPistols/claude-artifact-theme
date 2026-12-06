@@ -24,4 +24,7 @@ html.tts-active .tts-unit{cursor:pointer}
 html.tts-active .tts-unit:not(.tts-on):hover{background:var(--surface-2,var(--surface));border-radius:6px}
 /* 狭い幅では表示を上の段に回し、声の選択も残す（隠さない） */
 @media (max-width:700px){.tts-lab{order:-1;flex-basis:100%}.tts select{flex:1 1 110px;max-width:none}}
-@media (max-width:600px){.tts{right:72px}.tts-sec .t{display:none}}
+@media (max-width:600px){.tts{right:72px}.tts-sec .t{display:none}
+  /* 携帯幅は2段に収める：待機中は案内の文を隠し、話速はボタンと同じ段に置く */
+  html:not(.tts-active) .tts-lab:not(.err){display:none}
+  .tts #tts-rate{flex:0 0 84px}}
