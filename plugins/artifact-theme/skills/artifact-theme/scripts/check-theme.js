@@ -81,6 +81,40 @@ const out = (s) => console.log(s);
     out(`[${i}] ${s.name}: 文字${r.n}件 最小コントラスト${r.min} → ${errs.length ? 'NG' : 'OK'}`);
     errs.slice(0, 15).forEach((e) => out('    - ' + e));
 
+    if (i === 0 || i === states.length - 1) {
+      // 目次：目次に載る見出し（toc.js と同じ数え方）が2つ以上あるページでは、どこまでスクロールしても見えている(sticky)こと
+      // 目次を外したページは <html data-no-toc>、読み上げを外したページは <html data-no-reader> を付ける
+      await page.reload();
+      const toc = await page.evaluate(async () => {
+        const de = document.documentElement;
+        const root = document.querySelector('main') || document.body;
+        let hs = [...root.querySelectorAll('h1,h2,h3')].filter((h) => !h.closest('nav,header,[hidden],[data-toc-skip],.tts') && h.getClientRects().length > 0);
+        if (hs.filter((h) => h.tagName === 'H1').length === 1) hs = hs.filter((h) => h.tagName !== 'H1');
+        const nav = document.querySelector('nav.toc');
+        const res = { targets: hs.length, noToc: de.hasAttribute('data-no-toc'), noReader: de.hasAttribute('data-no-reader'), has: !!nav, links: 0, lost: [] };
+        if (!nav || res.noToc || hs.length < 2) return res;
+        res.links = nav.querySelectorAll('a[href^="#"]').length;
+        const max = de.scrollHeight - innerHeight;
+        if (max < innerHeight * 0.5) return res; // 短いページは追従を調べない
+        for (const f of [0.25, 0.5, 0.9]) {
+          scrollTo(0, Math.round(max * f)); await new Promise((r) => setTimeout(r, 300));
+          const r = nav.getBoundingClientRect(), cs = getComputedStyle(nav);
+          const x = Math.min(innerWidth - 1, Math.max(0, r.left + Math.min(r.width, 200) / 2)), y = Math.min(innerHeight - 1, Math.max(0, r.top + 12));
+          const hit = document.elementFromPoint(x, y);
+          const ok = !nav.hidden && cs.visibility !== 'hidden' && +cs.opacity > 0 && r.bottom > 0 && r.top < innerHeight / 2 && hit && hit.closest('nav.toc') === nav;
+          if (!ok) res.lost.push(Math.round(f * 100) + '%');
+        }
+        return res;
+      });
+      if (!toc.noToc && toc.targets >= 2) {
+        if (!toc.has) { out('    - NG: 目次(nav.toc)が無い。assets/toc/ を組み込むか、外すなら <html data-no-toc> を付ける'); ng++; }
+        else if (!toc.links) { out('    - NG: 目次にリンクが無い'); ng++; }
+        else if (toc.lost.length) { out(`    - NG: スクロールすると目次が見えなくなる(${toc.lost.join('・')}の位置)。sticky で追従させる`); ng++; }
+      }
+      // 読み上げ：標準で付ける。外したときは <html data-no-reader> を付け、理由を報告に書く
+      if (!toc.noReader && !(await page.$('#tts'))) out('    - 確認: 読み上げのバー(#tts)が無い。外すなら <html data-no-reader> を付け、理由を報告に書く');
+      await page.evaluate(() => scrollTo(0, 0));
+    }
     if (i === 0) {
       // 切り替え・先頭へボタン・見出しの文言
       await page.reload();
