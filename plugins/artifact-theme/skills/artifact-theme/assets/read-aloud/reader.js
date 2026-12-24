@@ -68,13 +68,15 @@ function split(text, max) {
 const pieces = (text) => split(norm(text), CFG.maxLine);
 
 function clean(el) {
+  if (el.dataset.ttsText) return el.dataset.ttsText;
   const c = el.cloneNode(true);
+  c.querySelectorAll("[data-tts-text]:not([data-tts-skip])").forEach((x) => x.replaceWith(x.dataset.ttsText)); // 段落や表のセルの中の図も、代わりの文で読む
   c.querySelectorAll(CFG.skip).forEach((x) => x.remove());
   c.querySelectorAll(CFG.pause).forEach((x) => x.append("。"));
   return c.textContent.trim();
 }
 // 表の行は「列の見出し、値」で読む。見出しはセルの data-l から取る
-const textOf = (el) => el.dataset.ttsText ? el.dataset.ttsText : el.tagName !== "TR" ? clean(el)
+const textOf = (el) => el.dataset.ttsText || el.tagName !== "TR" ? clean(el)
   : [...el.cells].filter((td) => !td.matches(CFG.skip)).map((td, i) => {
       const t = clean(td);
       return !t || i === 0 || !td.dataset.l ? t : `${td.dataset.l}、${t}`;
@@ -96,7 +98,9 @@ function build() {
   const cand = new Map(); // 要素 → まとまりの番号（-1 はまとまりの外）
   defs.forEach((g, i) => g.el.querySelectorAll(g.select).forEach((c) => { if (ownerOf(c) === i) cand.set(c, i); }));
   if (CFG.outside) root.querySelectorAll(CFG.outside).forEach((c) => { if (ownerOf(c) === -1) cand.set(c, -1); });
-  const all = [...cand.keys()].filter((c) => !c.closest(CFG.skip));
+  // data-tts-text を付けた要素は、svg や button のような「読まない要素」でも代わりの文を読む
+  const skipped = (c) => (c.matches("[data-tts-text]:not([data-tts-skip])") ? c.parentElement : c).closest(CFG.skip);
+  const all = [...cand.keys()].filter((c) => !skipped(c));
   all.sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
   const picked = new Set(all), inner = (c) => { for (let p = c.parentElement; p; p = p.parentElement) if (picked.has(p)) return true; return false; };
   const outer = all.filter((c) => !inner(c) && norm(textOf(c))); // 入れ子は外側だけ。文の無いもの（ボタンだけの行など）は入れない
@@ -153,7 +157,9 @@ function feed(g, first) {
     const u = units[queue[sent]];
     if (!shown(u.el)) continue;
     const gap = /^H[1-3]$/.test(u.el.tagName) ? 500 : 200;
-    pieces(textOf(u.el)).forEach((text, k) => lines.push({ text, id: `${g}:${sent}`, gapBeforeMs: k ? 0 : gap }));
+    const ps = pieces(textOf(u.el));
+    if (lines.length && lines.length + ps.length > CFG.batch) break; // 次に渡すときに、この項目から
+    ps.forEach((text, k) => lines.push({ text, id: `${g}:${sent}`, gapBeforeMs: k ? 0 : gap }));
   }
   if (!lines.length) { if (first) stop(); return; }
   left++;
@@ -187,25 +193,28 @@ function fail(e) {
   if (e.code === "rate_limited" && e.retryAfterMs > 0) msg = `声を使える量の上限に達しました。約${Math.ceil(e.retryAfterMs / 60000)}分後に押すと、続きから読みます`;
   ui(msg);
 }
-function play(gi, fromEl) {
+const groupOf = (h) => groups.findIndex((g) => g.heading === h);
+function play(heading) {
   build();
+  const gi = heading ? groupOf(heading) : -1; // 節の番号は作り直すと変わるので、見出しの要素で探す
+  if (heading && gi < 0) { stop(); return; }
   mode = gi; queue = queueOf(gi);
   if (!queue.length) { stop(); return; }
-  const q = fromEl ? queue.findIndex((i) => units[i].el === fromEl) : gi < 0 ? firstVisible() : 0;
-  speakFrom(q < 0 ? 0 : q);
+  speakFrom(gi < 0 ? firstVisible() : 0);
 }
 function pause() { held = true; state = "paused"; tts.pause().catch(() => {}); ui(); }
 function resume() {
   if (!held) return speakFrom(qi);
   held = false; state = "playing"; ui();
-  tts.resume().catch(() => speakFrom(qi));
+  const g = gen;
+  tts.resume().catch(() => { if (g === gen) speakFrom(qi); });
 }
 function stop() { quiet(); state = "idle"; starting = false; queue = []; qi = 0; mode = -1; unmark(); ui(); }
 function toggle() {
   if (state === "saying") return stop();
   if (state === "playing") pause();
   else if (state === "paused") resume();
-  else play(-1);
+  else play();
 }
 // 項目の番号へ移る。いまの並びに無ければ（節の外へ出たら）ページ全体の並びに切り替える
 function jump(u) {
@@ -223,10 +232,11 @@ function prev() {
   jump(queue[qi]);
 }
 // 見出しの「読む」：その節を頭から読む。その節を読んでいる最中なら一時停止・再開
-function playGroup(gi) {
+function playGroup(heading) {
+  const gi = groupOf(heading);
   if (mode === gi && state === "playing") return pause();
   if (mode === gi && state === "paused") return resume();
-  play(gi);
+  play(heading);
 }
 // 短い文を1回だけ読む（クイズの問題など）。ページの読み上げは終わる。クリックの中から呼ぶ
 function say(text) {
@@ -278,7 +288,7 @@ function ui(msg) {
   stopB.disabled = idle;
   const u = idle || busy ? -1 : curUnit();
   const gi = u >= 0 ? units[u].g : -1;
-  SECBTN.forEach((b, i) => b && b.setAttribute("aria-pressed", String(i === gi && playing && mode === i)));
+  SECBTN.forEach((b) => b.setAttribute("aria-pressed", String(playing && mode >= 0 && mode === gi && groups[gi].heading === b.parentElement)));
   document.documentElement.classList.toggle("tts-active", playing || state === "paused");
   lab.classList.toggle("err", !!msg);
   if (msg) { lab.textContent = msg; return; }
@@ -292,7 +302,7 @@ function ui(msg) {
 
 // 読み上げの部品を出す・しまう
 const bar = $("tts");
-function offer(on) { bar.hidden = !on; SECBTN.forEach((b) => b && (b.hidden = !on)); if (on) ui(); else document.documentElement.classList.remove("tts-active"); }
+function offer(on) { bar.hidden = !on; SECBTN.forEach((b) => { b.hidden = !on; }); if (on) ui(); else document.documentElement.classList.remove("tts-active"); }
 
 async function init() {
   // 別の入口（クイズの問題、選択範囲など）から使う。声が使えない表示では何もしない
@@ -312,14 +322,14 @@ async function init() {
   voiceS.innerHTML = `<option value="">設定の声</option>` + names.map((v) => `<option value="${esc(v)}">${esc(v[0].toUpperCase() + v.slice(1))}</option>`).join("");
   if (!names.includes(pref.voice)) pref.voice = "";
   voiceS.value = pref.voice;
-  groups.forEach((g, i) => {
+  groups.forEach((g) => {
     if (!g.heading) return;
     const b = document.createElement("button");
     b.type = "button"; b.className = "tts-sec"; b.setAttribute("aria-pressed", "false");
     b.setAttribute("aria-label", `「${g.name}」を読み上げる`);
     b.innerHTML = `<svg class="i" aria-hidden="true"><use href="#i-tts-vol"/></svg><span class="t">読む</span>`;
-    b.addEventListener("click", () => playGroup(i));
-    g.heading.append(b); SECBTN[i] = b;
+    b.addEventListener("click", () => playGroup(g.heading));
+    g.heading.append(b); SECBTN.push(b);
   });
   playB.addEventListener("click", toggle);
   prevB.addEventListener("click", prev);

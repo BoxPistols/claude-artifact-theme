@@ -1,7 +1,7 @@
 // 検査用の偽の tts。claude.ai の外では声が出ないので、claude.use("tts") の約束だけを真似る
 // ページの中で動く関数。mode: ok（1行を少しの時間で読む）/ none（使えない表示）/ それ以外はその code で失敗する
 module.exports = (mode) => {
-  const calls = [], handlers = { state: [], line: [], pos: [] };
+  const calls = [], given = [], handlers = { state: [], line: [], pos: [] };
   let state = 'idle', q = [], paused = false, timer = 0, n = 0;
   const emit = (k, e) => handlers[k].slice().forEach((h) => h(e));
   const set = (s, reason) => { state = s; emit('state', reason ? { state: s, reason } : { state: s }); };
@@ -19,6 +19,7 @@ module.exports = (mode) => {
     calls.push({ call: name, lines: lines.length, language: o && o.language, rate: o && o.rate, voice: o && o.voice });
     if (mode !== 'ok') return setTimeout(() => reject({ code: mode, message: mode, retryAfterMs: mode === 'rate_limited' ? 600000 : undefined }), 5);
     if (!lines.length || lines.length > 100 || lines.some((l) => !l.text || l.text.length > 2000 || (l.id || '').length > 64)) return reject({ code: 'invalid_argument', message: 'lines' });
+    given.push(...lines.map((l) => l.text));
     if (name === 'speak' && state !== 'idle') end('stopped', 'replaced');
     const job = { resolve, reject }, idle = !q.length;
     lines.forEach((l) => q.push({ ...l, job }));
@@ -35,7 +36,7 @@ module.exports = (mode) => {
     soundButton: async () => false, mute: async () => {}, onSound: () => () => {},
     onState: on('state'), onLine: on('line'), onPosition: on('pos'),
   });
-  window.__tts = { calls, viewerStop: () => end('stopped', 'viewer_stopped') };
+  window.__tts = { calls, given, viewerStop: () => end('stopped', 'viewer_stopped') };
   const prev = window.claude || {};
   window.claude = { ...prev, use: async (name) => (name === 'tts' && mode !== 'none' ? tts : null) };
 };
