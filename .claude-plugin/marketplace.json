@@ -6,7 +6,7 @@
     {
       "name": "artifact-theme",
       "source": "./plugins/artifact-theme",
-      "description": "HTML ページの配色・ライト/ダーク・アイコン・文言・描画検査を一式で行う"
+      "description": "HTML ページの配色・ライト/ダーク・アイコン・Claudeの声の読み上げ・文言・描画検査を一式で行う"
     }
   ]
 }

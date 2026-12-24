@@ -1,7 +1,7 @@
 // artifact-theme の検査スクリプト
 // 使い方: node check-theme.js <page.html>
 // 必要: Node.js 18 以上と playwright。Chrome の場所は環境変数 CHROME_PATH で指定できる
-// 結果: theme-0.png〜theme-4.png(スクリーンショット)と page-text.txt(本文)を作業フォルダに書き出す
+// 結果: theme-0.png〜theme-4.png(スクリーンショット)と page-text.txt(本文)、page-voice.txt(読み上げる文)を作業フォルダに書き出す
 let chromium;
 try { ({ chromium } = require(require.resolve('playwright', { paths: [process.cwd(), __dirname] }))); }
 catch (e) {
@@ -11,6 +11,7 @@ catch (e) {
 if (!process.argv[2]) { console.error('使い方: node check-theme.js <page.html>'); process.exit(2); }
 const path = require('path');
 const fs = require('fs');
+const ttsMock = require('./tts-mock.js');
 const file = 'file://' + path.resolve(process.argv[2]);
 const states = [
   { name: 'OSライト・指定なし', scheme: 'light', attr: null, w: 1440, expectDark: false },
@@ -25,14 +26,78 @@ const HEADING_NG = [/[:：]\s*\S/, /とは[？?]/, /のススメ/, /で変わる
 let ng = 0;
 const out = (s) => console.log(s);
 
+// 読み上げ：バーがあり、Claude の声だけを使い、使えない表示では隠れること。声そのものは claude.ai の中でしか出ない
+async function checkReader(browser) {
+  const bad = [];
+  const open = async (mode) => {
+    const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 } });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+    await page.addInitScript(ttsMock, mode);
+    await page.goto(file); await page.waitForTimeout(300);
+    return { page, errors, close: () => ctx.close() };
+  };
+  const vis = (page, sel) => page.locator(sel).evaluateAll((els) => els.filter((e) => e.getClientRects().length).length);
+  const ok = await open('ok'), p = ok.page;
+  if (await p.evaluate(() => document.documentElement.hasAttribute('data-no-reader'))) { await ok.close(); out('[読み上げ] data-no-reader が付いているので調べない。外した理由を報告に書く'); return 0; }
+  const oldVoice = /speechSynthesis|SpeechSynthesisUtterance/.test(fs.readFileSync(process.argv[2], 'utf8'));
+  if (oldVoice) bad.push('ブラウザ内蔵の機械音声(speechSynthesis)を使っている。assets/read-aloud/ の部品に替える');
+  if (!(await p.$('#tts'))) bad.push('読み上げのバー(#tts)が無い。assets/read-aloud/ を組み込むか、外すなら <html data-no-reader> を付ける');
+  else if (oldVoice) { /* 作りが違うので動きは調べない */ }
+  else if (!(await vis(p, '#tts'))) bad.push('tts が使える表示でバーが出ない');
+  else {
+    if (await p.evaluate(() => window.__tts.calls.length)) bad.push('押す前に読み始めている');
+    await p.click('#tts-play'); await p.waitForTimeout(400);
+    const c = await p.evaluate(() => window.__tts.calls);
+    if (!c.some((x) => x.said)) bad.push('再生を押しても読まない');
+    if (!c.some((x) => x.call === 'speak' && x.language)) bad.push('読む言語(language)を渡していない');
+    if (!(await vis(p, '.tts-on'))) bad.push('読んでいる箇所が強調されない');
+    await p.evaluate(() => { window.__ttsMs = 5000; }); await p.waitForTimeout(100);
+    await p.click('#tts-play');
+    if (!/続き/.test(await p.getAttribute('#tts-play', 'aria-label'))) bad.push('一時停止しない');
+    await p.click('#tts-stop'); await p.waitForTimeout(50);
+    if (await vis(p, '.tts-on')) bad.push('終えても強調が残る');
+    // 全文を最後まで流し、読む文を書き出す
+    await p.evaluate(() => { window.__ttsMs = 4; window.__tts.calls.length = 0; scrollTo({ top: 0, behavior: 'instant' }); });
+    await p.waitForTimeout(150); await p.click('#tts-play');
+    await p.waitForFunction(() => document.querySelector('#tts-stop').disabled, null, { timeout: 30000 }).catch(() => bad.push('最後まで読み終わらない'));
+    const said = await p.evaluate(() => window.__tts.calls.filter((x) => x.said).map((x) => x.said));
+    fs.writeFileSync('page-voice.txt', said.join('\n'));
+    out(`[読み上げ] ${said.length}行・${said.join('').length}字を最後まで読む。文は page-voice.txt に書き出した`);
+  }
+  if (ok.errors.length) bad.push('スクリプトのエラー: ' + ok.errors[0]);
+  await ok.close();
+  if (!bad.length) {
+    const none = await open('none');
+    if (await vis(none.page, '#tts, .tts-sec')) bad.push('tts が使えない表示でもバーや「読む」が出ている');
+    await none.close();
+    const off = await open('not_granted');
+    await off.page.click('#tts-play'); await off.page.waitForTimeout(100);
+    if (await vis(off.page, '#tts, .tts-sec')) bad.push('利用者が読み上げを切っても(not_granted)バーが残る');
+    await off.close();
+    const lim = await open('rate_limited');
+    await lim.page.click('#tts-play'); await lim.page.waitForTimeout(100);
+    if (!/上限/.test(await lim.page.innerText('#tts'))) bad.push('上限(rate_limited)に達した理由が出ない');
+    await lim.close();
+  }
+  bad.forEach((b) => out('    - NG: ' + b));
+  out(bad.length ? '    読み上げ → NG' : '    読み上げ → OK。公開したら capabilities に tts を宣言し、実際の声を聞いて確かめる');
+  return bad.length;
+}
+
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ['--no-sandbox'] });
   for (let i = 0; i < states.length; i++) {
     const s = states[i];
     const ctx = await browser.newContext({ colorScheme: s.scheme, viewport: { width: s.w, height: 900 } });
     const page = await ctx.newPage();
+    await page.addInitScript(ttsMock, 'ok'); // 読み上げのバーも出した状態で測る
     await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
     await page.goto(file);
+    await page.waitForTimeout(200);
+    await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important;animation:none!important}' }); // 色が変わる途中を測らない
     if (s.attr) await page.evaluate((a) => document.documentElement.setAttribute('data-theme', a), s.attr);
     await page.screenshot({ path: `theme-${i}.png` });
 
@@ -111,8 +176,6 @@ const out = (s) => console.log(s);
         else if (!toc.links) { out('    - NG: 目次にリンクが無い'); ng++; }
         else if (toc.lost.length) { out(`    - NG: スクロールすると目次が見えなくなる(${toc.lost.join('・')}の位置)。sticky で追従させる`); ng++; }
       }
-      // 読み上げ：標準で付ける。外したときは <html data-no-reader> を付け、理由を報告に書く
-      if (!toc.noReader && !(await page.$('#tts'))) out('    - 確認: 読み上げのバー(#tts)が無い。外すなら <html data-no-reader> を付け、理由を報告に書く');
       await page.evaluate(() => scrollTo(0, 0));
     }
     if (i === 0) {
@@ -144,6 +207,7 @@ const out = (s) => console.log(s);
     }
     await ctx.close();
   }
+  ng += await checkReader(browser);
   await browser.close();
   out(ng ? `\nNG ${ng}件。直して、もう1回だけ走らせる` : '\nすべて OK。theme-1.png(ダーク)は目でも見る');
   process.exit(ng ? 1 : 0);
