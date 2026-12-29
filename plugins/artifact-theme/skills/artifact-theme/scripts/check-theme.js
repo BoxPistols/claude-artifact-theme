@@ -108,6 +108,59 @@ async function checkReader(browser) {
   return bad.length;
 }
 
+// つまみ(range)：携帯の画面で動かしたとき、つまみと値の表示のほかに、見えている範囲で何か変わるか
+// 結果が画面の外にあると、動いていても壊れて見える。音量のように見た目が変わらないものもあるので、NG にせず「確認」として出す
+async function checkNearFeedback(browser) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 660 } }); // iPhone のブラウザで、上下の帯を除いた高さの目安
+  const page = await ctx.newPage();
+  await page.addInitScript(ttsMock, 'ok');
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+  await page.goto(file); await page.waitForTimeout(300);
+  await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important;caret-color:transparent!important}' });
+  // 固定の帯などは、何も変えなくても文字のにじみがわずかに描き直される。目で分かる差(1色24段階を超える画素が60個以上)だけを数える
+  const cmp = await ctx.newPage();
+  const differs = (a, b) => cmp.evaluate(async (srcs) => {
+    const [x, y] = await Promise.all(srcs.map(async (s) => {
+      const im = new Image(); im.src = 'data:image/png;base64,' + s; await im.decode();
+      const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+      const g = c.getContext('2d'); g.drawImage(im, 0, 0); return g.getImageData(0, 0, c.width, c.height).data;
+    }));
+    let k = 0;
+    for (let i = 0; i < x.length; i += 4) if (Math.max(Math.abs(x[i] - y[i]), Math.abs(x[i + 1] - y[i + 1]), Math.abs(x[i + 2] - y[i + 2])) > 24) k++;
+    return k >= 60;
+  }, [a.toString('base64'), b.toString('base64')]);
+  const far = []; let n = 0;
+  for (const el of await page.$$('input[type="range"]')) {
+    if (!(await el.isVisible()) || !(await el.isEnabled())) continue;
+    n++;
+    const name = await el.evaluate((e) => {
+      e.scrollIntoView({ block: 'center' });
+      const label = e.labels && e.labels[0];
+      const own = [e, label, ...document.querySelectorAll('output')].filter((x) => x && (x === e || x === label || (e.id && x.htmlFor.contains(e.id))));
+      own.forEach((x) => { x.style.visibility = 'hidden'; x.querySelectorAll('*').forEach((c) => { c.style.visibility = 'hidden'; }); }); // 動かした本人は比べない
+      return ((label && label.textContent) || e.getAttribute('aria-label') || e.id || 'range').trim().replace(/\s+/g, ' ').slice(0, 24);
+    });
+    await page.waitForTimeout(100);
+    const before = await page.screenshot();
+    let changed = false;
+    for (const f of [0.1, 0.5, 0.9]) { // 今の値と同じになる位置があっても、残りで差が出る
+      await el.evaluate((e, f) => {
+        const lo = +(e.min || 0), hi = +(e.max || 100);
+        e.value = lo + (hi - lo) * f;
+        e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true }));
+      }, f);
+      await page.waitForTimeout(150);
+      if (await differs(before, await page.screenshot())) { changed = true; break; }
+    }
+    if (!changed) far.push(name);
+    await page.evaluate(() => document.querySelectorAll('[style*="visibility"]').forEach((x) => { x.style.visibility = ''; }));
+  }
+  await ctx.close();
+  if (!n) return;
+  out(`[操作の結果] つまみ${n}個を携帯の画面(390×660)で動かした${far.length ? '' : ' → 見える範囲で変化あり'}`);
+  far.forEach((x) => out(`    - 確認: 「${x}」を動かしても、見えている範囲で何も変わらない。結果をつまみの近くにも出す`));
+}
+
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ['--no-sandbox'] });
   for (let i = 0; i < states.length; i++) {
@@ -228,6 +281,7 @@ async function checkReader(browser) {
     }
     await ctx.close();
   }
+  await checkNearFeedback(browser);
   ng += await checkReader(browser);
   await browser.close();
   out(ng ? `\nNG ${ng}件。直して、もう1回だけ走らせる` : '\nすべて OK。theme-1.png(ダーク)は目でも見る');
