@@ -214,7 +214,11 @@ nav.toc.toc--bar .toc-sub a{font-size:13px;padding:3px 10px}
 body{padding-bottom:calc(var(--tts-h,0px) + 32px)} /* 固定のバーが最後の行を隠さないように。--tts-h は reader.js がバーの実際の高さを入れる */
 .tts .i,.tts-sec .i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .tts{position:fixed;left:max(16px,env(safe-area-inset-left));right:76px;bottom:max(16px,env(safe-area-inset-bottom));max-width:780px;z-index:10;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:0 6px 24px oklch(0 0 0/.14)}
-.tts[hidden],.tts-sec[hidden]{display:none}
+.tts[hidden],.tts-sec[hidden],.tts-off[hidden]{display:none}
+/* 声が使えない画面での案内。黙って隠すと、付け忘れに見える */
+.tts-off{position:fixed;left:max(16px,env(safe-area-inset-left));right:76px;bottom:max(16px,env(safe-area-inset-bottom));max-width:620px;z-index:10;display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--fg);font-size:14px;line-height:1.5;box-shadow:0 6px 24px oklch(0 0 0/.14)}
+.tts-off button{flex:none;min-width:44px;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);font:inherit;cursor:pointer}
+.tts-off button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 .tts button{display:inline-grid;place-items:center;width:40px;height:40px;padding:0;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);cursor:pointer}
 .tts button .i{color:var(--fg)}
 .tts #tts-play{width:44px;height:44px;background:var(--cyan);border-color:var(--cyan)}
@@ -419,6 +423,10 @@ html.tts-active .tts-unit:not(.tts-on):hover{background:var(--surface-2,var(--su
   <span class="tts-lab" id="tts-lab" aria-live="polite"></span>
   <select id="tts-rate" aria-label="話す速さ"></select>
   <select id="tts-voice" aria-label="声"></select>
+</div>
+<div class="tts-off" id="tts-off" role="note" hidden>
+  <span>この画面では、読み上げ（Claudeの声）を使えません。使えるのは、パソコンのChrome・Edgeか、Claudeのデスクトップアプリで開いたときです。</span>
+  <button type="button" id="tts-off-close">閉じる</button>
 </div>
 <!-- @end -->
 <button type="button" class="to-top" id="to-top" aria-label="ページの先頭へ" title="ページの先頭へ"><svg class="i i-lg"><use href="#i-arrowup"/></svg></button>
@@ -694,7 +702,7 @@ measure(); observe(); pick();
 (function () {
 "use strict";
 // 読み上げ。claude.ai の Artifact の tts 能力（Claude の声）を使う。公開後に capabilities: {tts: {}} を宣言しておく
-// ブラウザ内蔵の機械音声には切り替えない。tts が使えない表示では、バーも見出しの「読む」も出さない
+// ブラウザ内蔵の機械音声には切り替えない。tts が使えない表示では、バーも見出しの「読む」も出さず、使える開き方を案内する
 // 層：ページ → 項目（ハイライトと移動の単位。1項目が1行）→ プレーヤー（世代番号で古い結果を捨てる）
 // 即時関数で包む。{ } だけだと、厳格モードでないスクリプトでは関数宣言が window に漏れ、window.stop などを上書きする
 
@@ -997,12 +1005,27 @@ function ui(msg) {
 const bar = $("tts");
 function offer(on) { bar.hidden = !on; SECBTN.forEach((b) => { b.hidden = !on; }); if (on) ui(); else document.documentElement.classList.remove("tts-active"); }
 
+// 声が使えない画面では、その理由と使える開き方を出す。閉じたら、その端末では出さない
+const OFF_KEY = "tts-off-closed";
+function explain() {
+  const box = $("tts-off");
+  if (!box) return;
+  try { if (localStorage.getItem(OFF_KEY)) return; } catch (e) {}
+  box.hidden = false;
+  document.documentElement.style.setProperty("--tts-h", Math.ceil(box.getBoundingClientRect().height) + "px");
+  $("tts-off-close").addEventListener("click", () => {
+    box.hidden = true;
+    document.documentElement.style.removeProperty("--tts-h");
+    try { localStorage.setItem(OFF_KEY, "1"); } catch (e) {}
+  });
+}
+
 async function init() {
   // 別の入口（クイズの問題、選択範囲など）から使う。声が使えない表示では何もしない
   window.artifactReader = { say, stop };
   await null;
   try { tts = window.claude && window.claude.use ? await window.claude.use("tts") : null; } catch (e) { tts = null; }
-  if (!tts) return; // バーは hidden のまま
+  if (!tts) return explain(); // バーは hidden のまま
   build();
   if (!units.length) return;
   listen();

@@ -3,7 +3,11 @@
 body{padding-bottom:calc(var(--tts-h,0px) + 32px)} /* 固定のバーが最後の行を隠さないように。--tts-h は reader.js がバーの実際の高さを入れる */
 .tts .i,.tts-sec .i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .tts{position:fixed;left:max(16px,env(safe-area-inset-left));right:76px;bottom:max(16px,env(safe-area-inset-bottom));max-width:780px;z-index:10;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:0 6px 24px oklch(0 0 0/.14)}
-.tts[hidden],.tts-sec[hidden]{display:none}
+.tts[hidden],.tts-sec[hidden],.tts-off[hidden]{display:none}
+/* 声が使えない画面での案内。黙って隠すと、付け忘れに見える */
+.tts-off{position:fixed;left:max(16px,env(safe-area-inset-left));right:76px;bottom:max(16px,env(safe-area-inset-bottom));max-width:620px;z-index:10;display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--fg);font-size:14px;line-height:1.5;box-shadow:0 6px 24px oklch(0 0 0/.14)}
+.tts-off button{flex:none;min-width:44px;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);font:inherit;cursor:pointer}
+.tts-off button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 .tts button{display:inline-grid;place-items:center;width:40px;height:40px;padding:0;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);cursor:pointer}
 .tts button .i{color:var(--fg)}
 .tts #tts-play{width:44px;height:44px;background:var(--cyan);border-color:var(--cyan)}

@@ -88,6 +88,8 @@ async function checkReader(browser) {
   if (!bad.length) {
     const none = await open('none');
     if (await vis(none.page, '#tts, .tts-sec')) bad.push('tts が使えない表示でもバーや「読む」が出ている');
+    if (!(await vis(none.page, '#tts-off'))) bad.push('tts が使えない表示で、使える開き方の案内(#tts-off)が出ない');
+    else { await none.page.click('#tts-off-close'); if (await vis(none.page, '#tts-off')) bad.push('案内(#tts-off)が閉じない'); }
     if (none.errors.length) bad.push('使えない表示にスクリプトのエラー: ' + none.errors[0]);
     await none.close();
     const off = await open('not_granted');
