@@ -1,7 +1,7 @@
 (function () {
 "use strict";
 // 読み上げ。claude.ai の Artifact の tts 能力（Claude の声）を使う。公開後に capabilities: {tts: {}} を宣言しておく
-// ブラウザ内蔵の機械音声には切り替えない。tts が使えない表示では、バーも見出しの「読む」も出さない
+// ブラウザ内蔵の機械音声には切り替えない。tts が使えない表示では、バーも見出しの「読む」も出さず、使える開き方を案内する
 // 層：ページ → 項目（ハイライトと移動の単位。1項目が1行）→ プレーヤー（世代番号で古い結果を捨てる）
 // 即時関数で包む。{ } だけだと、厳格モードでないスクリプトでは関数宣言が window に漏れ、window.stop などを上書きする
 
@@ -304,12 +304,30 @@ function ui(msg) {
 const bar = $("tts");
 function offer(on) { bar.hidden = !on; SECBTN.forEach((b) => { b.hidden = !on; }); if (on) ui(); else document.documentElement.classList.remove("tts-active"); }
 
+// 声が使えない画面では、その理由と使える開き方を出す。閉じたら、その端末では出さない
+const OFF_KEY = "tts-off-closed";
+function explain() {
+  const box = $("tts-off");
+  if (!box) return;
+  try { if (localStorage.getItem(OFF_KEY)) return; } catch (e) {}
+  box.hidden = false;
+  const pad = () => document.documentElement.style.setProperty("--tts-h", Math.ceil(box.getBoundingClientRect().height) + "px");
+  const watch = window.ResizeObserver ? new ResizeObserver(pad) : null; // 幅が変わると文が折り返し、高さも変わる
+  if (watch) watch.observe(box); else pad();
+  $("tts-off-close").addEventListener("click", () => {
+    if (watch) watch.disconnect();
+    box.hidden = true;
+    document.documentElement.style.removeProperty("--tts-h");
+    try { localStorage.setItem(OFF_KEY, "1"); } catch (e) {}
+  });
+}
+
 async function init() {
   // 別の入口（クイズの問題、選択範囲など）から使う。声が使えない表示では何もしない
   window.artifactReader = { say, stop };
   await null;
   try { tts = window.claude && window.claude.use ? await window.claude.use("tts") : null; } catch (e) { tts = null; }
-  if (!tts) return; // バーは hidden のまま
+  if (!tts) return explain(); // バーは hidden のまま
   build();
   if (!units.length) return;
   listen();
