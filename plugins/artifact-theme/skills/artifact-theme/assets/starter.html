@@ -425,7 +425,7 @@ html.tts-active .tts-unit:not(.tts-on):hover{background:var(--surface-2,var(--su
   <select id="tts-voice" aria-label="声"></select>
 </div>
 <div class="tts-off" id="tts-off" role="note" hidden>
-  <span>この画面では、読み上げ（Claudeの声）を使えません。使えるのは、パソコンのChrome・Edgeか、Claudeのデスクトップアプリで開いたときです。</span>
+  <span>この画面では、読み上げ（Claudeの声）を使えません。パソコンのChrome・Edgeでclaude.aiのアーティファクトを開くか、Claudeのデスクトップアプリで開くと使えます。</span>
   <button type="button" id="tts-off-close">閉じる</button>
 </div>
 <!-- @end -->
@@ -1012,8 +1012,11 @@ function explain() {
   if (!box) return;
   try { if (localStorage.getItem(OFF_KEY)) return; } catch (e) {}
   box.hidden = false;
-  document.documentElement.style.setProperty("--tts-h", Math.ceil(box.getBoundingClientRect().height) + "px");
+  const pad = () => document.documentElement.style.setProperty("--tts-h", Math.ceil(box.getBoundingClientRect().height) + "px");
+  const watch = window.ResizeObserver ? new ResizeObserver(pad) : null; // 幅が変わると文が折り返し、高さも変わる
+  if (watch) watch.observe(box); else pad();
   $("tts-off-close").addEventListener("click", () => {
+    if (watch) watch.disconnect();
     box.hidden = true;
     document.documentElement.style.removeProperty("--tts-h");
     try { localStorage.setItem(OFF_KEY, "1"); } catch (e) {}

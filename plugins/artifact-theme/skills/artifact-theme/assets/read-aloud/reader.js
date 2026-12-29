@@ -311,8 +311,11 @@ function explain() {
   if (!box) return;
   try { if (localStorage.getItem(OFF_KEY)) return; } catch (e) {}
   box.hidden = false;
-  document.documentElement.style.setProperty("--tts-h", Math.ceil(box.getBoundingClientRect().height) + "px");
+  const pad = () => document.documentElement.style.setProperty("--tts-h", Math.ceil(box.getBoundingClientRect().height) + "px");
+  const watch = window.ResizeObserver ? new ResizeObserver(pad) : null; // 幅が変わると文が折り返し、高さも変わる
+  if (watch) watch.observe(box); else pad();
   $("tts-off-close").addEventListener("click", () => {
+    if (watch) watch.disconnect();
     box.hidden = true;
     document.documentElement.style.removeProperty("--tts-h");
     try { localStorage.setItem(OFF_KEY, "1"); } catch (e) {}

@@ -240,7 +240,7 @@ node <スキルのフォルダ>/scripts/check-theme.js page.html
 10. 自分の環境を新しい版にする。claude.ai は zip を入れ替える([手順](#新しい版に入れ替える))。Claude Code にプラグインとして入れた Mac は、`claude plugin list` を実行し、`artifact-theme` の Version が新しい版になっているかを見る。古いままなら `claude plugin update artifact-theme@boxpistols-artifact-theme`。個人のスキルとしてリンクした Mac は、リポジトリのフォルダで `git pull`(プラグインの更新は届きません)
 
 ```bash
-v=1.3.0   # 今回の版
+v=$(node -p 'require("./plugins/artifact-theme/.claude-plugin/plugin.json").version')   # 今回の版。plugin.json から取る
 gh release create "v$v" dist/artifact-theme.zip --title "v$v" --notes "$(cat <<EOT
 ## 変更点
 - (ここに書く)
